@@ -1,3 +1,4 @@
+import { Suspense } from 'react';
 import type { Metadata, Viewport } from 'next';
 import { Inter, Playfair_Display } from 'next/font/google';
 import './globals.css';
@@ -45,7 +46,9 @@ export default function RootLayout({
         className="flex min-h-dvh flex-col bg-background font-sans text-foreground"
       >
         <Providers>
-          <SiteHeader />
+          <Suspense fallback={<div className="h-28 border-b border-border bg-background" />}>
+            <SiteHeader />
+          </Suspense>
           <div className="flex-1">{children}</div>
           <SiteFooter />
         </Providers>
