@@ -1,0 +1,38 @@
+{
+  "name": "ezzance-ecommerce",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Ezzance Perfume Fragrance - multi-country e-commerce platform",
+  "packageManager": "pnpm@10.17.0",
+  "engines": {
+    "node": ">=22.0.0",
+    "pnpm": ">=10.0.0"
+  },
+  "scripts": {
+    "dev": "turbo run dev",
+    "dev:storefront": "turbo run dev --filter=@ezzance/storefront",
+    "dev:admin": "turbo run dev --filter=@ezzance/admin",
+    "dev:api": "turbo run dev --filter=@ezzance/api",
+    "build": "turbo run build",
+    "lint": "turbo run lint",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "db:generate": "prisma generate",
+    "db:migrate:dev": "prisma migrate dev",
+    "db:migrate:deploy": "prisma migrate deploy",
+    "db:migrate:status": "prisma migrate status",
+    "db:seed": "prisma db seed",
+    "db:studio": "prisma studio"
+  },
+  "devDependencies": {
+    "dotenv": "^17.2.3",
+    "prettier": "^3.10.1",
+    "prettier-plugin-tailwindcss": "^0.7.1",
+    "prisma": "^7.10.1",
+    "tsx": "^4.20.6",
+    "turbo": "^2.11.13",
+    "typescript": "~5.9.3"
+  }
+}

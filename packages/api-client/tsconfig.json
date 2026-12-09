@@ -1,0 +1,5 @@
+{
+  "extends": "@ezzance/tsconfig/library.json",
+  "compilerOptions": { "rootDir": "src", "outDir": "dist", "lib": ["DOM", "ES2023"] },
+  "include": ["src"]
+}
