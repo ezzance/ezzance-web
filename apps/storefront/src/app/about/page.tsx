@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { ArrowRight, Award, Droplets, Globe2, Sparkles } from 'lucide-react';
+import { ArrowRight, Award, Clock, Droplets, Globe2 } from 'lucide-react';
 import { PerfumeBottleVisual } from '@/components/perfume-bottle-visual';
 
 const PILLARS = [
@@ -10,7 +10,7 @@ const PILLARS = [
       'While commercial designer Eau de Toilette formulas use 8%–12% oil, every Ezzance creation is blended at Eau de Parfum and Extrait de Parfum concentration for 12–16+ hours of longevity.',
   },
   {
-    icon: Sparkles,
+    icon: Clock,
     title: '45-Day Cold Maceration',
     description:
       'Each batch rests in temperature-controlled vats for 45 days so top citrus, floral hearts, and resinous oud or amber bases fuse into a seamless signature.',

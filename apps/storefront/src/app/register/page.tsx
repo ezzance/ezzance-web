@@ -3,7 +3,6 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { Sparkles } from 'lucide-react';
 import { notify } from '@/lib/notify';
 
 export default function RegisterPage() {
@@ -79,7 +78,6 @@ export default function RegisterPage() {
             type="submit"
             className="mt-2 inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary px-6 text-sm font-semibold text-primary-foreground shadow-soft hover:bg-secondary"
           >
-            <Sparkles className="size-4" />
             Create Account
           </button>
         </form>

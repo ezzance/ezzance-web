@@ -10,7 +10,6 @@ import {
   Menu,
   Search,
   ShoppingBag,
-  Sparkles,
   User,
   X,
 } from 'lucide-react';
@@ -198,12 +197,10 @@ export function SiteHeader() {
           <div className="relative min-w-0 flex-1 overflow-hidden sm:hidden">
             <div className="animate-announcement-marquee items-center gap-6 whitespace-nowrap text-[11px] font-medium tracking-wide">
               <span className="inline-flex items-center gap-1.5">
-                <Sparkles className="size-3 shrink-0 text-secondary" />
                 Buy 2 Get 1 Free — Limited Time! &bull; Free delivery on orders above{' '}
                 <strong>{formatPrice(country.freeShippingThreshold)}</strong>
               </span>
               <span className="inline-flex items-center gap-1.5" aria-hidden="true">
-                <Sparkles className="size-3 shrink-0 text-secondary" />
                 Buy 2 Get 1 Free — Limited Time! &bull; Free delivery on orders above{' '}
                 <strong>{formatPrice(country.freeShippingThreshold)}</strong>
               </span>
@@ -212,7 +209,6 @@ export function SiteHeader() {
 
           {/* Desktop: Centered static announcement */}
           <p className="mx-auto hidden items-center justify-center gap-2 truncate text-center text-xs font-medium tracking-wide sm:flex">
-            <Sparkles className="size-3.5 shrink-0 text-secondary" />
             <span>
               Buy 2 Get 1 Free — Limited Time! &bull; Free delivery on orders above{' '}
               <strong>{formatPrice(country.freeShippingThreshold)}</strong>
@@ -348,10 +344,11 @@ export function SiteHeader() {
           </div>
         </div>
 
-        {/* Mobile Search Bar Row (Visible on small screens below top row) */}
-        <div className="border-t border-border/60 px-4 py-2 sm:hidden">
-          <form onSubmit={handleSearchSubmit} className="relative">
-            <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+        {/* Mobile Search Bar Row (Hidden on /shop where inline search + filter bar is shown) */}
+        {pathname !== '/shop' && (
+          <div className="border-t border-border/60 px-4 py-2 sm:hidden">
+            <form onSubmit={handleSearchSubmit} className="relative">
+              <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
               <input
                 type="search"
                 value={searchQuery}
@@ -359,17 +356,18 @@ export function SiteHeader() {
                 placeholder="Search perfumes, mists, notes..."
                 className="h-10 w-full rounded-full border border-border bg-card pl-10 pr-9 text-base text-foreground placeholder:text-sm placeholder:text-muted-foreground/70 focus:border-secondary focus:outline-none"
               />
-            {searchQuery && (
-              <button
-                type="button"
-                onClick={() => setSearchQuery('')}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-              >
-                <X className="size-3.5" />
-              </button>
-            )}
-          </form>
-        </div>
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery('')}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                >
+                  <X className="size-3.5" />
+                </button>
+              )}
+            </form>
+          </div>
+        )}
 
         {/* 3. Below Header: Navlinks Row (Desktop only — mobile uses hamburger drawer) */}
         <div className="hidden border-t border-border bg-background lg:block">

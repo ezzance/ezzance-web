@@ -77,14 +77,6 @@ export function SiteFooter() {
               A curated atelier of luxury inspired fragrances, formulated with high-grade
               French parfum oils for extraordinary depth, projection, and longevity.
             </p>
-            <div className="mt-6 flex flex-wrap items-center gap-2.5 text-xs font-medium text-primary">
-              <span className="rounded-md border border-border bg-card px-2.5 py-1">
-                Extrait &amp; EDP Concentration
-              </span>
-              <span className="rounded-md border border-border bg-card px-2.5 py-1">
-                Cruelty-Free
-              </span>
-            </div>
           </div>
 
           {/* Columns 2-4: Shop, Collections, About (Accordion dropdown on mobile, expanded on sm+) */}

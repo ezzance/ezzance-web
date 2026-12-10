@@ -20,12 +20,16 @@ import { ApiOperation, ApiProperty, ApiPropertyOptional, ApiTags } from '@nestjs
 import {
   IsArray,
   IsBoolean,
+  IsEmail,
   IsEnum,
+  IsInt,
   IsNumber,
   IsOptional,
   IsString,
+  Max,
   MaxLength,
   Min,
+  MinLength,
 } from 'class-validator';
 import {
   GenderTarget,
@@ -240,6 +244,37 @@ export class UpdateProductDto {
   @IsOptional()
   @IsString()
   cloudinaryPublicId?: string | null;
+}
+
+export class CreateProductReviewDto {
+  @ApiProperty({ example: 'Aarav Mehta' })
+  @IsString()
+  @MinLength(2)
+  @MaxLength(80)
+  authorName!: string;
+
+  @ApiPropertyOptional({ example: 'aarav@example.com' })
+  @IsOptional()
+  @IsEmail()
+  authorEmail?: string;
+
+  @ApiProperty({ example: 5, minimum: 1, maximum: 5 })
+  @IsInt()
+  @Min(1)
+  @Max(5)
+  rating!: number;
+
+  @ApiPropertyOptional({ example: 'Long-lasting and refined' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  title?: string;
+
+  @ApiProperty({ example: 'Incredible projection and smooth dry-down.' })
+  @IsString()
+  @MinLength(3)
+  @MaxLength(1200)
+  comment!: string;
 }
 
 @Injectable()
@@ -615,6 +650,106 @@ export class ProductsService {
       data: { isActive: false, deletedAt: new Date() },
     });
   }
+
+  async getReviews(idOrSlug: string) {
+    const product = await this.prisma.product.findFirst({
+      where: {
+        deletedAt: null,
+        OR: [{ slug: idOrSlug }, { id: idOrSlug }],
+      },
+      select: { id: true },
+    });
+    if (!product) {
+      throw new NotFoundException(`Product '${idOrSlug}' not found.`);
+    }
+
+    const reviews = await this.prisma.productReview.findMany({
+      where: { productId: product.id },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    const totalReviews = reviews.length;
+    const distribution: Record<number, number> = { 5: 0, 4: 0, 3: 0, 2: 0, 1: 0 };
+    let ratingSum = 0;
+    for (const r of reviews) {
+      const clamped = Math.min(5, Math.max(1, r.rating));
+      distribution[clamped] = (distribution[clamped] ?? 0) + 1;
+      ratingSum += clamped;
+    }
+
+    const averageRating =
+      totalReviews > 0 ? Number((ratingSum / totalReviews).toFixed(2)) : 0;
+
+    return {
+      summary: {
+        averageRating,
+        totalReviews,
+        distribution,
+      },
+      reviews,
+    };
+  }
+
+  async addReview(idOrSlug: string, dto: CreateProductReviewDto) {
+    const product = await this.prisma.product.findFirst({
+      where: {
+        deletedAt: null,
+        OR: [{ slug: idOrSlug }, { id: idOrSlug }],
+      },
+      select: { id: true },
+    });
+    if (!product) {
+      throw new NotFoundException(`Product '${idOrSlug}' not found.`);
+    }
+
+    const emailNormalized = dto.authorEmail?.trim().toLowerCase() || null;
+
+    // Check if reviewer has a past order containing this product for verified badge
+    let isVerified = false;
+    if (emailNormalized) {
+      const matchOrder = await this.prisma.orderItem.findFirst({
+        where: {
+          productId: product.id,
+          order: {
+            customer: {
+              email: { equals: emailNormalized, mode: 'insensitive' },
+            },
+          },
+        },
+        select: { id: true },
+      });
+      isVerified = Boolean(matchOrder);
+    }
+
+    const created = await this.prisma.productReview.create({
+      data: {
+        productId: product.id,
+        authorName: dto.authorName.trim(),
+        authorEmail: emailNormalized,
+        rating: dto.rating,
+        title: dto.title?.trim() || null,
+        comment: dto.comment.trim(),
+        isVerified,
+      },
+    });
+
+    // Recompute aggregate product rating and reviewCount
+    const agg = await this.prisma.productReview.aggregate({
+      where: { productId: product.id },
+      _avg: { rating: true },
+      _count: { _all: true },
+    });
+
+    await this.prisma.product.update({
+      where: { id: product.id },
+      data: {
+        rating: Number((agg._avg.rating ?? dto.rating).toFixed(2)),
+        reviewCount: agg._count._all,
+      },
+    });
+
+    return created;
+  }
 }
 
 @ApiTags('Products')
@@ -652,6 +787,22 @@ export class ProductsController {
   @ApiOperation({ summary: 'Get a single product by slug or UUID' })
   findOne(@Param('id') idOrSlug: string, @Query('country') countryCode?: string) {
     return this.products.findByIdentifier(idOrSlug, countryCode);
+  }
+
+  @Public()
+  @Get(':id/reviews')
+  @ResponseMessage('Product reviews retrieved successfully')
+  @ApiOperation({ summary: 'List customer reviews and rating summary for a product' })
+  getReviews(@Param('id') idOrSlug: string) {
+    return this.products.getReviews(idOrSlug);
+  }
+
+  @Public()
+  @Post(':id/reviews')
+  @ResponseMessage('Review submitted successfully')
+  @ApiOperation({ summary: 'Submit a customer review for a product' })
+  addReview(@Param('id') idOrSlug: string, @Body() dto: CreateProductReviewDto) {
+    return this.products.addReview(idOrSlug, dto);
   }
 
   @Post()

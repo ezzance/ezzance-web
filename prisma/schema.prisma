@@ -312,10 +312,27 @@ model Product {
   variants         ProductVariant[]
   images           ProductImage[]
   orderItems       OrderItem[]
+  reviews          ProductReview[]
 
   @@index([categoryId, isActive])
   @@index([slug])
   @@index([isFeatured, isBestseller, isLimitedEdition])
+}
+
+model ProductReview {
+  id          String   @id @default(uuid())
+  productId   String
+  authorName  String
+  authorEmail String?
+  rating      Int
+  title       String?
+  comment     String
+  isVerified  Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  product     Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([productId, createdAt])
 }
 
 model ProductVariant {

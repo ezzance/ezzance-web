@@ -1,12 +1,11 @@
 import Link from 'next/link';
-import { ArrowLeft, Sparkles } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
 
 export default function NotFound() {
   return (
     <main className="mx-auto flex max-w-2xl flex-col items-center justify-center px-4 py-24 text-center">
       <div className="rounded-3xl border border-border bg-card p-10 shadow-card">
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-accent px-3.5 py-1 text-xs font-semibold text-primary">
-          <Sparkles className="size-3.5 text-secondary" />
+        <span className="inline-flex items-center rounded-full border border-border bg-accent px-3.5 py-1 text-xs font-semibold text-primary">
           404 • Page Not Found
         </span>
         <h1 className="mt-4 font-display text-3xl font-semibold text-primary sm:text-4xl">

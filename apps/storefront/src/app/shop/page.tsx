@@ -1,12 +1,14 @@
 'use client';
 
-import { Suspense, useMemo, useState } from 'react';
+import { Suspense, useEffect, useMemo, useState } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
+  Check,
   ChevronDown,
   ChevronRight,
   RotateCcw,
+  Search,
   SlidersHorizontal,
   X,
 } from 'lucide-react';
@@ -35,6 +37,19 @@ function ShopCatalogContent() {
   const [inStockOnly, setInStockOnly] = useState<boolean>(false);
   const [priceMax, setPriceMax] = useState<number | null>(null);
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
+
+  // Lock background scroll when mobile bottom filter sheet is open
+  useEffect(() => {
+    if (!mobileFiltersOpen) return;
+    const prevBodyOverflow = document.body.style.overflow;
+    const prevHtmlOverflow = document.documentElement.style.overflow;
+    document.documentElement.style.overflow = 'hidden';
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.documentElement.style.overflow = prevHtmlOverflow;
+      document.body.style.overflow = prevBodyOverflow;
+    };
+  }, [mobileFiltersOpen]);
 
   // Accordion states for filter sections
   const [openSections, setOpenSections] = useState({
@@ -221,22 +236,42 @@ function ShopCatalogContent() {
         <span className="font-semibold text-primary">{pageTitle}</span>
       </nav>
 
-      {/* 2. Main Two-Column Layout (Left: Filters Sidebar, Right: Products Grid) */}
-      <div className="mt-4 lg:grid lg:grid-cols-4 lg:gap-10">
-        {/* Mobile Filter Button */}
-        <div className="flex items-center justify-between pb-4 lg:hidden">
-          <button
-            type="button"
-            onClick={() => setMobileFiltersOpen(true)}
-            className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-4 py-2 text-xs font-semibold text-primary shadow-2xs hover:border-secondary"
-          >
-            <SlidersHorizontal className="size-3.5" />
-            Filters {hasActiveFilters && '(Active)'}
-          </button>
-          <span className="text-xs text-muted-foreground">
-            <strong>{filteredProducts.length}</strong> products
-          </span>
+      {/* 2. Mobile Search + Filter Action Bar (placed directly below breadcrumb for max screen space) */}
+      <div className="mt-3 flex items-center gap-2 lg:hidden">
+        <div className="relative flex-1">
+          <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search fragrances, notes..."
+            className="h-11 w-full rounded-xl border border-border bg-card pl-10 pr-9 text-base text-foreground shadow-2xs placeholder:text-sm placeholder:text-muted-foreground/70 focus:border-secondary focus:outline-none"
+          />
+          {query && (
+            <button
+              type="button"
+              onClick={() => setQuery('')}
+              aria-label="Clear search"
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+            >
+              <X className="size-4" />
+            </button>
+          )}
         </div>
+
+        <button
+          type="button"
+          onClick={() => setMobileFiltersOpen(true)}
+          aria-label="Open filters and sort"
+          className="inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-border bg-card px-3.5 text-xs font-bold uppercase tracking-wider text-primary shadow-2xs transition-colors hover:border-secondary"
+        >
+          <SlidersHorizontal className="size-3.5" />
+          <span>Filter</span>
+        </button>
+      </div>
+
+      {/* 3. Main Two-Column Layout (Left: Filters Sidebar, Right: Products Grid) */}
+      <div className="mt-3 lg:mt-4 lg:grid lg:grid-cols-4 lg:gap-10">
 
         {/* Desktop Sidebar Filters */}
         <aside className="hidden lg:block lg:col-span-1 space-y-6">
@@ -430,8 +465,8 @@ function ShopCatalogContent() {
 
         {/* Right Main Content: Products Grid */}
         <section className="lg:col-span-3">
-          {/* Top Bar: Count & Sort Dropdown */}
-          <div className="flex flex-col gap-3 pb-5 sm:flex-row sm:items-center sm:justify-between border-b border-border/70">
+          {/* Desktop Top Bar: Count & Sort Dropdown */}
+          <div className="hidden items-center justify-between border-b border-border/70 pb-5 lg:flex">
             {/* Count (like reference: "78 products") */}
             <p className="text-sm font-medium text-muted-foreground">
               <strong className="text-primary font-bold text-base sm:text-lg">
@@ -460,9 +495,9 @@ function ShopCatalogContent() {
             </div>
           </div>
 
-          {/* Active Filter Chips */}
+          {/* Active Filter Chips (Desktop only — mobile manages all filters inside bottom sheet) */}
           {hasActiveFilters && (
-            <div className="mt-3 flex flex-wrap items-center gap-2">
+            <div className="mt-3 hidden flex-wrap items-center gap-2 lg:flex">
               {selectedCategory !== 'all' && (
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-secondary/40 bg-accent px-3 py-1 text-xs font-medium text-primary">
                   Category: {categories.find((c) => c.slug === selectedCategory)?.name ?? selectedCategory}
@@ -540,7 +575,7 @@ function ShopCatalogContent() {
 
           {/* Product Grid */}
           {catalogLoading ? (
-            <div className="mt-6 grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-3">
+            <div className="mt-2 grid grid-cols-2 gap-3 sm:gap-5 lg:mt-6 lg:grid-cols-3">
               {[1, 2, 3, 4, 5, 6].map((n) => (
                 <div
                   key={n}
@@ -549,7 +584,7 @@ function ShopCatalogContent() {
               ))}
             </div>
           ) : filteredProducts.length > 0 ? (
-            <div className="mt-6 grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-3">
+            <div className="mt-2 grid grid-cols-2 gap-3 sm:gap-5 lg:mt-6 lg:grid-cols-3">
               {filteredProducts.map((product) => (
                 <ProductCard key={product.id} product={product} />
               ))}
@@ -575,120 +610,175 @@ function ShopCatalogContent() {
         </section>
       </div>
 
-      {/* Mobile Filters Slide-over Modal */}
+      {/* Mobile Bottom-Up Sort & Filter Sheet */}
       {mobileFiltersOpen && (
-        <div className="fixed inset-0 z-50 flex lg:hidden">
+        <div
+          className="fixed inset-0 z-50 flex items-end lg:hidden"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Sort and Filter"
+        >
           <div
-            className="fixed inset-0 bg-primary/40 backdrop-blur-xs"
+            className="fixed inset-0 touch-none overscroll-none bg-primary/45 backdrop-blur-xs"
             onClick={() => setMobileFiltersOpen(false)}
           />
-          <aside className="relative ml-auto flex w-80 max-w-[85vw] flex-col justify-between overflow-y-auto bg-background p-6 shadow-elevated">
-            <div>
-              <div className="flex items-center justify-between border-b border-border pb-4">
-                <span className="font-sans text-base font-bold text-primary">
-                  Filter Products
-                </span>
+
+          <aside className="relative z-10 flex max-h-[84dvh] w-full flex-col overflow-hidden rounded-t-3xl border-t border-border bg-card shadow-elevated">
+            {/* Drag Handle & Header */}
+            <div className="flex flex-col items-center px-5 pt-3 pb-3">
+              <div className="h-1 w-10 rounded-full bg-border" />
+              <div className="mt-3 flex w-full items-center justify-between">
+                <h2 className="font-sans text-base font-bold text-primary">
+                  Sort &amp; Filter
+                </h2>
                 <button
                   type="button"
                   onClick={() => setMobileFiltersOpen(false)}
-                  className="rounded-lg border border-border p-1.5 text-primary"
+                  aria-label="Close filters"
+                  className="inline-flex size-8 items-center justify-center rounded-full text-muted-foreground hover:bg-accent hover:text-primary"
                 >
                   <X className="size-4" />
                 </button>
               </div>
+            </div>
 
-              {/* Mobile Filter Options */}
-              <div className="mt-5 space-y-6">
-                <div>
-                  <label className="text-xs font-bold uppercase tracking-wider text-secondary">
-                    Categories
-                  </label>
-                  <div className="mt-2 space-y-1.5">
+            {/* Scrollable Filter Sections */}
+            <div className="flex-1 space-y-5 overflow-y-auto overscroll-contain px-5 py-3">
+              {/* Gender */}
+              <div>
+                <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
+                  Gender
+                </p>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {['All', 'Men', 'Women', 'Unisex'].map((g) => (
                     <button
+                      key={g}
                       type="button"
-                      onClick={() => {
-                        setSelectedCategory('all');
-                        setMobileFiltersOpen(false);
-                      }}
+                      onClick={() => setSelectedGender(g)}
                       className={cn(
-                        'block w-full text-left rounded-md px-3 py-2 text-xs font-medium',
-                        selectedCategory === 'all'
-                          ? 'bg-primary text-primary-foreground font-semibold'
-                          : 'hover:bg-accent',
+                        'rounded-full border px-4 py-1.5 text-xs font-medium transition-colors',
+                        selectedGender === g
+                          ? 'border-primary bg-primary text-primary-foreground'
+                          : 'border-border bg-background text-primary',
                       )}
                     >
-                      All Products
+                      {g}
                     </button>
-                    {categories.map((c) => (
+                  ))}
+                </div>
+              </div>
+
+              {/* Product Filter */}
+              <div>
+                <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
+                  Product Filter
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setInStockOnly((prev) => !prev)}
+                  className={cn(
+                    'mt-2 flex w-full items-center justify-between rounded-xl px-4 py-3 text-left text-xs font-medium transition-colors',
+                    inStockOnly
+                      ? 'bg-primary text-primary-foreground'
+                      : 'bg-background text-primary',
+                  )}
+                >
+                  <span>In Stock Products Only</span>
+                  {inStockOnly && <Check className="size-4" />}
+                </button>
+              </div>
+
+              {/* Sort By */}
+              <div>
+                <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
+                  Sort By
+                </p>
+                <div className="mt-2 space-y-2">
+                  {(
+                    [
+                      { value: 'featured', label: 'Featured' },
+                      { value: 'newest', label: 'Newest' },
+                      { value: 'price-asc', label: 'Price: Low → High' },
+                      { value: 'price-desc', label: 'Price: High → Low' },
+                      { value: 'rating', label: 'Highest Rated' },
+                    ] as Array<{ value: SortOption; label: string }>
+                  ).map((opt) => {
+                    const active = sortBy === opt.value;
+                    return (
                       <button
-                        key={c.slug}
+                        key={opt.value}
                         type="button"
-                        onClick={() => {
-                          setSelectedCategory(c.slug);
-                          setMobileFiltersOpen(false);
-                        }}
+                        onClick={() => setSortBy(opt.value)}
                         className={cn(
-                          'block w-full text-left rounded-md px-3 py-2 text-xs font-medium',
-                          selectedCategory === c.slug
-                            ? 'bg-primary text-primary-foreground font-semibold'
-                            : 'hover:bg-accent',
+                          'flex w-full items-center justify-between rounded-xl px-4 py-3 text-left text-xs font-medium transition-colors',
+                          active
+                            ? 'bg-primary text-primary-foreground'
+                            : 'bg-background text-primary',
                         )}
                       >
-                        {c.name} ({categoryCounts[c.slug] ?? 0})
+                        <span>{opt.label}</span>
+                        {active && <Check className="size-4" />}
                       </button>
-                    ))}
-                  </div>
+                    );
+                  })}
                 </div>
+              </div>
 
-                <div>
-                  <label className="text-xs font-bold uppercase tracking-wider text-secondary">
-                    Gender
-                  </label>
-                  <div className="mt-2 flex flex-wrap gap-2">
-                    {['All', 'Men', 'Women', 'Unisex'].map((g) => (
-                      <button
-                        key={g}
-                        type="button"
-                        onClick={() => setSelectedGender(g)}
-                        className={cn(
-                          'rounded-md px-3 py-1.5 text-xs font-medium border',
-                          selectedGender === g
-                            ? 'bg-primary text-primary-foreground border-primary'
-                            : 'border-border bg-card',
-                        )}
-                      >
-                        {g}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div>
-                  <label className="text-xs font-bold uppercase tracking-wider text-secondary">
-                    Availability
-                  </label>
-                  <div className="mt-2">
-                    <label className="flex items-center gap-2 text-xs">
-                      <input
-                        type="checkbox"
-                        checked={inStockOnly}
-                        onChange={(e) => setInStockOnly(e.target.checked)}
-                        className="size-4 rounded accent-primary"
-                      />
-                      <span>In stock ({inStockCount})</span>
-                    </label>
-                  </div>
+              {/* Category */}
+              <div>
+                <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
+                  Category
+                </p>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedCategory('all')}
+                    className={cn(
+                      'rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors',
+                      selectedCategory === 'all'
+                        ? 'border-primary bg-primary text-primary-foreground'
+                        : 'border-border bg-background text-primary',
+                    )}
+                  >
+                    All Products
+                  </button>
+                  {categories.map((c) => (
+                    <button
+                      key={c.slug}
+                      type="button"
+                      onClick={() => setSelectedCategory(c.slug)}
+                      className={cn(
+                        'rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors',
+                        selectedCategory === c.slug
+                          ? 'border-primary bg-primary text-primary-foreground'
+                          : 'border-border bg-background text-primary',
+                      )}
+                    >
+                      {c.name}
+                    </button>
+                  ))}
                 </div>
               </div>
             </div>
 
-            <div className="border-t border-border pt-4">
+            {/* Bottom 50/50 Reset & Apply Actions */}
+            <div className="grid grid-cols-2 gap-3 border-t border-border/70 bg-card px-5 py-4">
+              <button
+                type="button"
+                onClick={() => {
+                  resetFilters();
+                  setMobileFiltersOpen(false);
+                }}
+                className="inline-flex h-11 items-center justify-center rounded-xl bg-background text-xs font-bold uppercase tracking-wider text-primary transition-colors hover:bg-accent"
+              >
+                Reset
+              </button>
               <button
                 type="button"
                 onClick={() => setMobileFiltersOpen(false)}
-                className="w-full rounded-lg bg-primary py-2.5 text-center text-xs font-semibold text-primary-foreground hover:bg-secondary"
+                className="inline-flex h-11 items-center justify-center rounded-xl bg-primary text-xs font-bold uppercase tracking-wider text-primary-foreground transition-colors hover:bg-secondary"
               >
-                Apply Filters ({filteredProducts.length} Results)
+                Apply
               </button>
             </div>
           </aside>

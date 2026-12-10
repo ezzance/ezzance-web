@@ -9,7 +9,6 @@ import {
   Package,
   Plus,
   ShoppingCart,
-  Sparkles,
   TrendingUp,
   Users,
 } from 'lucide-react';
@@ -203,8 +202,7 @@ export default function AdminDashboardPage() {
           </div>
 
           <div className="rounded-2xl border border-border bg-accent/65 p-6 shadow-soft">
-            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-secondary">
-              <Sparkles className="size-4" />
+            <div className="text-xs font-bold uppercase tracking-wider text-secondary">
               Payment Gateways
             </div>
             <h3 className="mt-2 font-display text-lg font-semibold text-primary">
