@@ -10,11 +10,6 @@ import {
   SlidersHorizontal,
   X,
 } from 'lucide-react';
-import {
-  FRAGRANCE_FAMILIES,
-  PERFUME_CATALOG,
-  PRODUCT_CATEGORIES,
-} from '@/lib/store-data';
 import { useStore } from '@/context/store-context';
 import { ProductCard } from '@/components/product-card';
 import { cn } from '@/lib/utils';
@@ -24,18 +19,16 @@ type SortOption = 'featured' | 'price-asc' | 'price-desc' | 'rating' | 'newest';
 function ShopCatalogContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { country, wishlist } = useStore();
+  const { products, categories, catalogLoading, country, wishlist } = useStore();
 
-  const paramCategory = searchParams.get('category') ?? 'all';
+  const paramCategory = searchParams.get('category') ?? searchParams.get('family') ?? 'all';
   const paramGender = searchParams.get('gender') ?? 'All';
   const paramFilter = searchParams.get('filter') ?? '';
-  const paramFamily = searchParams.get('family') ?? 'all';
   const paramQuery = searchParams.get('q') ?? '';
 
   // Local filter states
   const [selectedCategory, setSelectedCategory] = useState<string>(paramCategory);
   const [selectedGender, setSelectedGender] = useState<string>(paramGender);
-  const [selectedFamily, setSelectedFamily] = useState<string>(paramFamily);
   const [activeFilter, setActiveFilter] = useState<string>(paramFilter);
   const [query, setQuery] = useState<string>(paramQuery);
   const [sortBy, setSortBy] = useState<SortOption>('featured');
@@ -49,7 +42,6 @@ function ShopCatalogContent() {
     price: true,
     category: true,
     gender: true,
-    family: true,
   });
 
   const toggleSection = (section: keyof typeof openSections) => {
@@ -63,62 +55,57 @@ function ShopCatalogContent() {
     setPrevParamsKey(paramsKey);
     setSelectedCategory(paramCategory);
     setSelectedGender(paramGender);
-    setSelectedFamily(paramFamily);
     setActiveFilter(paramFilter);
     setQuery(paramQuery);
   }
 
   // Determine dynamic price bounds for currently selected country
   const catalogPrices = useMemo(() => {
-    return PERFUME_CATALOG.map((p) => {
+    return products.map((p) => {
       const v = p.variants[1] ?? p.variants[0];
       return v?.prices[country.code]?.amount ?? 0;
     });
-  }, [country.code]);
+  }, [products, country.code]);
 
-  const minCatalogPrice = Math.min(...catalogPrices, 0);
-  const maxCatalogPrice = Math.max(...catalogPrices, 3000);
+  const minCatalogPrice = catalogPrices.length > 0 ? Math.min(...catalogPrices, 0) : 0;
+  const maxCatalogPrice = catalogPrices.length > 0 ? Math.max(...catalogPrices, 500) : 3000;
 
   // Dynamic Page Title & Breadcrumb label based on active selection
   const pageTitle = useMemo(() => {
-    if (selectedCategory === 'perfumes') {
-      if (selectedGender === 'Men') return 'Men Perfume';
-      if (selectedGender === 'Women') return 'Women Perfume';
-      if (selectedGender === 'Unisex') return 'Unisex Perfume';
-      return 'Perfumes';
-    }
     if (selectedCategory && selectedCategory !== 'all') {
-      const found = PRODUCT_CATEGORIES.find((c) => c.slug === selectedCategory);
-      if (found) return found.name;
+      const found = categories.find((c) => c.slug === selectedCategory);
+      if (found) {
+        if (selectedGender !== 'All') return `${selectedGender} ${found.name}`;
+        return found.name;
+      }
+      if (selectedCategory === 'perfumes') {
+        if (selectedGender !== 'All') return `${selectedGender} Perfume`;
+        return 'Perfumes';
+      }
     }
     if (selectedGender !== 'All') {
       return `${selectedGender} Fragrances`;
     }
     if (activeFilter === 'bestsellers') return 'Best Sellers';
     if (activeFilter === 'new') return 'New Arrivals';
-    if (activeFilter === 'limited') return 'Build Your Box & Limited Reserve';
+    if (activeFilter === 'limited') return 'Limited Reserve';
     if (activeFilter === 'wishlist') return 'Your Saved Fragrances';
     if (query.trim()) return `Search results for "${query.trim()}"`;
     return 'All Fragrances';
-  }, [selectedCategory, selectedGender, activeFilter, query]);
+  }, [selectedCategory, selectedGender, activeFilter, query, categories]);
 
-  // Filtered and sorted products
+  // Filtered and sorted products strictly from DB
   const filteredProducts = useMemo(() => {
-    return PERFUME_CATALOG.filter((p) => {
+    return products.filter((p) => {
       // Category filter
       if (selectedCategory !== 'all') {
-        const cat = p.categorySlug ?? 'perfumes';
+        const cat = p.categorySlug ?? p.familySlug;
         if (cat !== selectedCategory) return false;
       }
 
       // Gender filter
       if (selectedGender !== 'All') {
         if (p.gender !== selectedGender && p.gender !== 'Unisex') return false;
-      }
-
-      // Olfactory Family filter
-      if (selectedFamily !== 'all') {
-        if (p.familySlug !== selectedFamily) return false;
       }
 
       // Badges & Special tags
@@ -170,9 +157,9 @@ function ShopCatalogContent() {
       return Number(b.isFeatured) - Number(a.isFeatured);
     });
   }, [
+    products,
     selectedCategory,
     selectedGender,
-    selectedFamily,
     activeFilter,
     inStockOnly,
     priceMax,
@@ -186,7 +173,6 @@ function ShopCatalogContent() {
   const resetFilters = () => {
     setSelectedCategory('all');
     setSelectedGender('All');
-    setSelectedFamily('all');
     setActiveFilter('');
     setQuery('');
     setPriceMax(null);
@@ -195,33 +181,34 @@ function ShopCatalogContent() {
     router.push('/shop');
   };
 
-  // Helper counts
+  // Helper counts from live DB products
   const categoryCounts = useMemo(() => {
-    const counts: Record<string, number> = { all: PERFUME_CATALOG.length };
-    PRODUCT_CATEGORIES.forEach((c) => {
-      counts[c.slug] = PERFUME_CATALOG.filter(
-        (p) => (p.categorySlug ?? 'perfumes') === c.slug,
+    const counts: Record<string, number> = { all: products.length };
+    categories.forEach((c) => {
+      counts[c.slug] = products.filter(
+        (p) => (p.categorySlug ?? p.familySlug) === c.slug,
       ).length;
     });
     return counts;
-  }, []);
+  }, [products, categories]);
 
   const inStockCount = useMemo(() => {
-    return PERFUME_CATALOG.filter((p) => p.variants.some((v) => v.stock > 0)).length;
-  }, []);
+    return products.filter((p) => p.variants.some((v) => v.stock > 0)).length;
+  }, [products]);
+
+  const outOfStockCount = Math.max(0, products.length - inStockCount);
 
   const hasActiveFilters =
     selectedCategory !== 'all' ||
     selectedGender !== 'All' ||
-    selectedFamily !== 'all' ||
     activeFilter !== '' ||
     query !== '' ||
     inStockOnly ||
     priceMax !== null;
 
   return (
-    <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8 lg:py-10">
-      {/* 1. Breadcrumbs (matching reference e.g. "Home / Collections / Men Perfume") */}
+    <main className="mx-auto max-w-7xl px-4 pt-2 pb-10 sm:px-6 lg:px-8 lg:pt-2 lg:pb-12">
+      {/* 1. Breadcrumbs */}
       <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-xs text-muted-foreground">
         <Link href="/" className="hover:text-primary transition-colors">
           Home
@@ -234,20 +221,8 @@ function ShopCatalogContent() {
         <span className="font-semibold text-primary">{pageTitle}</span>
       </nav>
 
-      {/* 2. Page Title Header */}
-      <div className="mt-4 pb-6 border-b border-border/80">
-        <h1 className="font-display text-3xl font-bold tracking-tight text-primary sm:text-4xl lg:text-5xl">
-          {pageTitle}
-        </h1>
-        {selectedCategory !== 'all' && (
-          <p className="mt-2 text-xs sm:text-sm text-muted-foreground max-w-2xl">
-            {PRODUCT_CATEGORIES.find((c) => c.slug === selectedCategory)?.description}
-          </p>
-        )}
-      </div>
-
-      {/* 3. Main Two-Column Layout (Left: Filters Sidebar, Right: Products Grid) */}
-      <div className="mt-8 lg:grid lg:grid-cols-4 lg:gap-10">
+      {/* 2. Main Two-Column Layout (Left: Filters Sidebar, Right: Products Grid) */}
+      <div className="mt-4 lg:grid lg:grid-cols-4 lg:gap-10">
         {/* Mobile Filter Button */}
         <div className="flex items-center justify-between pb-4 lg:hidden">
           <button
@@ -313,7 +288,7 @@ function ShopCatalogContent() {
                     disabled
                     className="size-4 rounded border-border text-primary focus:ring-secondary accent-primary"
                   />
-                  <span>Out of stock (0)</span>
+                  <span>Out of stock ({outOfStockCount})</span>
                 </label>
               </div>
             )}
@@ -394,7 +369,7 @@ function ShopCatalogContent() {
                   <span>All Products</span>
                   <span className="text-[11px] opacity-80">{categoryCounts.all}</span>
                 </button>
-                {PRODUCT_CATEGORIES.map((cat) => (
+                {categories.map((cat) => (
                   <button
                     key={cat.slug}
                     type="button"
@@ -417,7 +392,7 @@ function ShopCatalogContent() {
           </div>
 
           {/* Section: Gender / Collection */}
-          <div className="border-b border-border pb-5">
+          <div className="pb-2">
             <button
               type="button"
               onClick={() => toggleSection('gender')}
@@ -446,54 +421,6 @@ function ShopCatalogContent() {
                     )}
                   >
                     {g}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-
-          {/* Section: Fragrance Family */}
-          <div className="pb-2">
-            <button
-              type="button"
-              onClick={() => toggleSection('family')}
-              className="flex w-full items-center justify-between py-1 text-left text-sm font-semibold text-primary"
-            >
-              <span>Fragrance Family</span>
-              <ChevronDown
-                className={cn(
-                  'size-4 text-muted-foreground transition-transform',
-                  !openSections.family && '-rotate-90',
-                )}
-              />
-            </button>
-            {openSections.family && (
-              <div className="mt-3 space-y-1.5 text-xs">
-                <button
-                  type="button"
-                  onClick={() => setSelectedFamily('all')}
-                  className={cn(
-                    'block w-full text-left rounded-md px-2 py-1 transition-colors',
-                    selectedFamily === 'all'
-                      ? 'font-bold text-secondary'
-                      : 'text-muted-foreground hover:text-foreground',
-                  )}
-                >
-                  All Families
-                </button>
-                {FRAGRANCE_FAMILIES.map((f) => (
-                  <button
-                    key={f.slug}
-                    type="button"
-                    onClick={() => setSelectedFamily(f.slug)}
-                    className={cn(
-                      'block w-full text-left rounded-md px-2 py-1 transition-colors',
-                      selectedFamily === f.slug
-                        ? 'font-bold text-secondary'
-                        : 'text-muted-foreground hover:text-foreground',
-                    )}
-                  >
-                    {f.name}
                   </button>
                 ))}
               </div>
@@ -538,7 +465,7 @@ function ShopCatalogContent() {
             <div className="mt-3 flex flex-wrap items-center gap-2">
               {selectedCategory !== 'all' && (
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-secondary/40 bg-accent px-3 py-1 text-xs font-medium text-primary">
-                  Category: {PRODUCT_CATEGORIES.find((c) => c.slug === selectedCategory)?.name ?? selectedCategory}
+                  Category: {categories.find((c) => c.slug === selectedCategory)?.name ?? selectedCategory}
                   <button
                     type="button"
                     onClick={() => setSelectedCategory('all')}
@@ -555,19 +482,6 @@ function ShopCatalogContent() {
                   <button
                     type="button"
                     onClick={() => setSelectedGender('All')}
-                    className="hover:text-secondary"
-                  >
-                    <X className="size-3" />
-                  </button>
-                </span>
-              )}
-
-              {selectedFamily !== 'all' && (
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-secondary/40 bg-accent px-3 py-1 text-xs font-medium text-primary">
-                  Family: {FRAGRANCE_FAMILIES.find((f) => f.slug === selectedFamily)?.name}
-                  <button
-                    type="button"
-                    onClick={() => setSelectedFamily('all')}
                     className="hover:text-secondary"
                   >
                     <X className="size-3" />
@@ -624,9 +538,18 @@ function ShopCatalogContent() {
             </div>
           )}
 
-          {/* Product Grid (3 columns on desktop as in reference image) */}
-          {filteredProducts.length > 0 ? (
-            <div className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          {/* Product Grid */}
+          {catalogLoading ? (
+            <div className="mt-6 grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-3">
+              {[1, 2, 3, 4, 5, 6].map((n) => (
+                <div
+                  key={n}
+                  className="h-80 animate-pulse rounded-2xl border border-border bg-card"
+                />
+              ))}
+            </div>
+          ) : filteredProducts.length > 0 ? (
+            <div className="mt-6 grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-3">
               {filteredProducts.map((product) => (
                 <ProductCard key={product.id} product={product} />
               ))}
@@ -696,7 +619,7 @@ function ShopCatalogContent() {
                     >
                       All Products
                     </button>
-                    {PRODUCT_CATEGORIES.map((c) => (
+                    {categories.map((c) => (
                       <button
                         key={c.slug}
                         type="button"

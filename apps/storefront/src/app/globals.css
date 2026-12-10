@@ -1,2 +1,33 @@
 @import 'tailwindcss';
 @import '@ezzance/tailwind-config/theme.css';
+
+@keyframes announcement-marquee {
+  0% {
+    transform: translateX(0%);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.animate-announcement-marquee {
+  display: inline-flex;
+  width: max-content;
+  animation: announcement-marquee 18s linear infinite;
+}
+
+.animate-announcement-marquee:hover {
+  animation-play-state: paused;
+}
+
+/* Prevent iOS Safari / mobile browsers from auto-zooming when focusing inputs */
+@media (max-width: 767px) {
+  input[type='search'],
+  input[type='text'],
+  input[type='email'],
+  input[type='tel'],
+  input[type='password'],
+  textarea {
+    font-size: 16px;
+  }
+}

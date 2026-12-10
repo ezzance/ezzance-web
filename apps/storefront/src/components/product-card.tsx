@@ -11,7 +11,7 @@ interface ProductCardProps {
   compact?: boolean;
 }
 
-export function ProductCard({ product, compact = false }: ProductCardProps) {
+export function ProductCard({ product }: ProductCardProps) {
   const { addToCart, getVariantPrice } = useStore();
   const defaultVariant = product.variants[1] ?? product.variants[0]!;
   const priceInfo = getVariantPrice(defaultVariant);
@@ -62,26 +62,20 @@ export function ProductCard({ product, compact = false }: ProductCardProps) {
           >
             {product.name}
           </Link>
-
-          {!compact && (
-            <p className="mt-1 line-clamp-1 text-xs text-muted-foreground">
-              {product.subtitle}
-            </p>
-          )}
         </div>
 
-        <div className="mt-3 flex items-center justify-between gap-1.5 border-t border-border/70 pt-3 sm:mt-4 sm:gap-2 sm:pt-3.5">
-          <div className="flex min-w-0 flex-nowrap items-baseline gap-1 sm:gap-1.5">
-            <span className="whitespace-nowrap font-sans text-[13px] font-bold text-primary sm:text-base">
+        <div className="mt-2.5 flex flex-col gap-2.5 sm:mt-3 sm:gap-3">
+          <div className="flex min-w-0 flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
+            <span className="whitespace-nowrap font-sans text-sm font-bold text-primary sm:text-base">
               {priceInfo.formatted}
             </span>
             {priceInfo.formattedCompareAt && (
-              <span className="whitespace-nowrap text-[10px] text-muted-foreground/70 line-through sm:text-xs">
+              <span className="whitespace-nowrap text-[11px] text-muted-foreground/70 line-through sm:text-xs">
                 {priceInfo.formattedCompareAt}
               </span>
             )}
             {priceInfo.discountPercent && (
-              <span className="whitespace-nowrap text-[10px] font-bold text-emerald-700 sm:text-xs">
+              <span className="whitespace-nowrap text-[11px] font-bold text-emerald-700 sm:text-xs">
                 {priceInfo.discountPercent}% off
               </span>
             )}
@@ -91,9 +85,10 @@ export function ProductCard({ product, compact = false }: ProductCardProps) {
             type="button"
             onClick={() => addToCart(product, defaultVariant, 1)}
             aria-label={`Add ${product.name} to bag`}
-            className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-soft transition-all hover:bg-secondary active:scale-95 sm:size-9"
+            className="inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-lg bg-primary px-3 text-xs font-semibold text-primary-foreground shadow-soft transition-all hover:bg-secondary active:scale-[0.98] sm:h-10 sm:gap-2 sm:text-sm"
           >
             <ShoppingBag className="size-3.5 sm:size-4" />
+            <span>Add to Bag</span>
           </button>
         </div>
       </div>

@@ -774,6 +774,11 @@ export class UpdateStoreSettingsDto {
   @IsString()
   supportEmail?: string;
 
+  @ApiPropertyOptional({ example: 'https://chat.whatsapp.com/...' })
+  @IsOptional()
+  @IsString()
+  whatsappCommunityUrl?: string;
+
   @ApiPropertyOptional()
   @IsOptional()
   @IsBoolean()

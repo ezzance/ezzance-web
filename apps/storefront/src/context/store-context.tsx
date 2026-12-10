@@ -9,13 +9,15 @@ import {
   type ReactNode,
 } from 'react';
 import {
-  PERFUME_CATALOG,
   SUPPORTED_COUNTRIES,
   formatCountryPrice,
+  mapApiProductToPerfumeProduct,
+  type ApiProductPayload,
   type CountryCode,
   type CountryConfig,
   type PerfumeProduct,
   type ProductVariant,
+  type StoreCategory,
 } from '@/lib/store-data';
 import { notify } from '@/lib/notify';
 
@@ -30,6 +32,8 @@ export interface CartLineItem {
   size: ProductVariant['size'];
   concentration: ProductVariant['concentration'];
   quantity: number;
+  imageUrl?: string | null;
+  prices?: ProductVariant['prices'];
   bottleStyle: PerfumeProduct['bottleStyle'];
 }
 
@@ -63,6 +67,9 @@ export interface DemoOrder {
 }
 
 interface StoreContextValue {
+  products: PerfumeProduct[];
+  categories: StoreCategory[];
+  catalogLoading: boolean;
   country: CountryConfig;
   setCountryCode: (code: CountryCode) => void;
   formatPrice: (amount: number) => string;
@@ -73,6 +80,8 @@ interface StoreContextValue {
     formattedCompareAt?: string;
     discountPercent?: number;
   };
+  getCartItemUnitPrice: (item: CartLineItem) => number;
+  getCartItemImage: (item: CartLineItem) => string | null;
   cart: CartLineItem[];
   cartCount: number;
   subtotal: number;
@@ -127,110 +136,54 @@ function detectCountryFromBrowser(): CountryCode {
   return 'IN';
 }
 
-const INITIAL_DEMO_ORDERS: DemoOrder[] = [
-  {
-    id: 'ord-1042',
-    orderNumber: 'EZ-2026-1042',
-    createdAt: '2026-11-15T14:20:00.000Z',
-    status: 'SHIPPED',
-    countryCode: 'IN',
-    currency: 'INR',
-    paymentGateway: 'RAZORPAY',
-    paymentStatus: 'PAID',
-    subtotal: 4480,
-    shippingFee: 0,
-    total: 4480,
-    shippingAddress: {
-      fullName: 'Aarav Mehta',
-      email: 'aarav.mehta@example.com',
-      phone: '+91 98765 43210',
-      line1: '42 Atelier Residency, Linking Road, Bandra West',
-      city: 'Mumbai',
-      postalCode: '400050',
-      countryName: 'India',
-    },
-    items: [
-      {
-        productId: 'prod-1',
-        productSlug: 'creed-silver-mountain-water',
-        productName: 'Creed Silver Mountain Water',
-        inspiredBy: 'Inspired by Creed Silver Mountain Water',
-        familyName: 'Fresh & Citrus',
-        variantId: 'EZ-SMW-50',
-        sku: 'EZ-SMW-50ML',
-        size: '50ml',
-        concentration: 'Eau de Parfum',
-        quantity: 1,
-        unitPrice: 1990,
-        lineTotal: 1990,
-        bottleStyle: PERFUME_CATALOG[0]!.bottleStyle,
-      },
-      {
-        productId: 'prod-3',
-        productSlug: 'tom-ford-oud-wood',
-        productName: 'Tom Ford Oud Wood',
-        inspiredBy: 'Inspired by Tom Ford Private Blend Oud Wood',
-        familyName: 'Oud',
-        variantId: 'EZ-TFOW-50',
-        sku: 'EZ-TFOW-50ML',
-        size: '50ml',
-        concentration: 'Eau de Parfum',
-        quantity: 1,
-        unitPrice: 2490,
-        lineTotal: 2490,
-        bottleStyle: PERFUME_CATALOG[2]!.bottleStyle,
-      },
-    ],
-  },
-  {
-    id: 'ord-1019',
-    orderNumber: 'EZ-2026-1019',
-    createdAt: '2026-10-28T10:05:00.000Z',
-    status: 'DELIVERED',
-    countryCode: 'IN',
-    currency: 'INR',
-    paymentGateway: 'RAZORPAY',
-    paymentStatus: 'PAID',
-    subtotal: 2690,
-    shippingFee: 0,
-    total: 2690,
-    shippingAddress: {
-      fullName: 'Aarav Mehta',
-      email: 'aarav.mehta@example.com',
-      phone: '+91 98765 43210',
-      line1: '42 Atelier Residency, Linking Road, Bandra West',
-      city: 'Mumbai',
-      postalCode: '400050',
-      countryName: 'India',
-    },
-    items: [
-      {
-        productId: 'prod-5',
-        productSlug: 'baccarat-rouge-540-extrait',
-        productName: 'Maison Rouge 540 Extrait',
-        inspiredBy: 'Inspired by MFK Baccarat Rouge 540 Extrait',
-        familyName: 'Oriental',
-        variantId: 'EZ-BR540-50',
-        sku: 'EZ-BR540-50ML',
-        size: '50ml',
-        concentration: 'Eau de Parfum',
-        quantity: 1,
-        unitPrice: 2690,
-        lineTotal: 2690,
-        bottleStyle: PERFUME_CATALOG[4]!.bottleStyle,
-      },
-    ],
-  },
-];
-
 const StoreContext = createContext<StoreContextValue | null>(null);
 
 export function StoreProvider({ children }: { children: ReactNode }) {
+  const [products, setProducts] = useState<PerfumeProduct[]>([]);
+  const [categories, setCategories] = useState<StoreCategory[]>([]);
+  const [catalogLoading, setCatalogLoading] = useState(true);
   const [countryCode, setCountryCodeState] = useState<CountryCode>('IN');
   const [cart, setCart] = useState<CartLineItem[]>([]);
-  const [wishlist, setWishlist] = useState<string[]>(['prod-1', 'prod-3']);
-  const [orders, setOrders] = useState<DemoOrder[]>(INITIAL_DEMO_ORDERS);
+  const [wishlist, setWishlist] = useState<string[]>([]);
+  const [orders, setOrders] = useState<DemoOrder[]>([]);
   const [isCartOpen, setIsCartOpen] = useState(false);
+
+  // Fetch live products & categories strictly from NestJS API + DB
+  useEffect(() => {
+    const apiBase = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000/api/v1';
+    let cancelled = false;
+
+    void Promise.all([
+      fetch(`${apiBase}/products`)
+        .then((res) => (res.ok ? res.json() : null))
+        .then((payload: { data?: ApiProductPayload[] } | null) => {
+          const rows = payload?.data ?? [];
+          if (!cancelled) {
+            setProducts(rows.map(mapApiProductToPerfumeProduct));
+          }
+        })
+        .catch(() => {
+          if (!cancelled) setProducts([]);
+        }),
+      fetch(`${apiBase}/categories`)
+        .then((res) => (res.ok ? res.json() : null))
+        .then((payload: { data?: StoreCategory[] } | null) => {
+          const rows = payload?.data?.filter((c) => c.isActive !== false) ?? [];
+          if (!cancelled) {
+            setCategories(rows);
+          }
+        })
+        .catch(() => {
+          if (!cancelled) setCategories([]);
+        }),
+    ]).finally(() => {
+      if (!cancelled) setCatalogLoading(false);
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -356,6 +309,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           size: variant.size,
           concentration: variant.concentration,
           quantity,
+          imageUrl: product.imageUrl ?? null,
+          prices: variant.prices,
           bottleStyle: product.bottleStyle,
         },
       ];
@@ -395,15 +350,43 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const isWishlisted = (productId: string) => wishlist.includes(productId);
 
+  const getCartItemUnitPrice = (item: CartLineItem): number => {
+    const liveProduct = products.find(
+      (p) => p.id === item.productId || p.slug === item.productSlug,
+    );
+    const liveVariant =
+      liveProduct?.variants.find((v) => v.id === item.variantId) ??
+      liveProduct?.variants.find((v) => v.size === item.size);
+    if (liveVariant) {
+      return liveVariant.prices[country.code]?.amount ?? liveVariant.prices.IN.amount;
+    }
+    if (item.prices) {
+      return item.prices[country.code]?.amount ?? item.prices.IN.amount;
+    }
+    return 0;
+  };
+
+  const getCartItemImage = (item: CartLineItem): string | null => {
+    const liveProduct = products.find(
+      (p) => p.id === item.productId || p.slug === item.productSlug,
+    );
+    return liveProduct?.imageUrl ?? item.imageUrl ?? null;
+  };
+
   const subtotal = useMemo(() => {
     return cart.reduce((sum, item) => {
-      const product = PERFUME_CATALOG.find((p) => p.id === item.productId);
-      const variant = product?.variants.find((v) => v.id === item.variantId);
-      if (!variant) return sum;
-      const price = variant.prices[country.code]?.amount ?? variant.prices.IN.amount;
+      const liveProduct = products.find(
+        (p) => p.id === item.productId || p.slug === item.productSlug,
+      );
+      const liveVariant =
+        liveProduct?.variants.find((v) => v.id === item.variantId) ??
+        liveProduct?.variants.find((v) => v.size === item.size);
+      const price = liveVariant
+        ? (liveVariant.prices[country.code]?.amount ?? liveVariant.prices.IN.amount)
+        : (item.prices?.[country.code]?.amount ?? item.prices?.IN.amount ?? 0);
       return sum + price * item.quantity;
     }, 0);
-  }, [cart, country]);
+  }, [cart, country, products]);
 
   const shippingFee = useMemo(() => {
     if (cart.length === 0) return 0;
@@ -420,9 +403,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const placeOrder = (shippingAddress: DemoOrder['shippingAddress']): DemoOrder => {
     const num = Math.floor(1050 + Math.random() * 8900);
     const items = cart.map((item) => {
-      const product = PERFUME_CATALOG.find((p) => p.id === item.productId);
-      const variant = product?.variants.find((v) => v.id === item.variantId);
-      const unitPrice = variant?.prices[country.code]?.amount ?? 1990;
+      const unitPrice = getCartItemUnitPrice(item);
       return {
         ...item,
         unitPrice,
@@ -534,10 +515,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   return (
     <StoreContext.Provider
       value={{
+        products,
+        categories,
+        catalogLoading,
         country,
         setCountryCode,
         formatPrice,
         getVariantPrice,
+        getCartItemUnitPrice,
+        getCartItemImage,
         cart,
         cartCount,
         subtotal,

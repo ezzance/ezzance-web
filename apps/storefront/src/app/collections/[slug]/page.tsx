@@ -3,19 +3,32 @@
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import { ArrowLeft } from 'lucide-react';
-import {
-  FRAGRANCE_FAMILIES,
-  PERFUME_CATALOG,
-  getFamilyBySlug,
-} from '@/lib/store-data';
+import { useStore } from '@/context/store-context';
 import { ProductCard } from '@/components/product-card';
 import { cn } from '@/lib/utils';
 
 export default function CollectionDetailPage() {
   const params = useParams<{ slug: string }>();
-  const family = getFamilyBySlug(params.slug);
+  const { products, categories, catalogLoading } = useStore();
+  const category = categories.find((c) => c.slug === params.slug);
 
-  if (!family) {
+  if (catalogLoading) {
+    return (
+      <main className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8 lg:py-14">
+        <div className="h-44 animate-pulse rounded-3xl border border-border bg-accent/60" />
+        <div className="mt-10 grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4">
+          {[1, 2, 3, 4].map((n) => (
+            <div
+              key={n}
+              className="h-80 animate-pulse rounded-2xl border border-border bg-card"
+            />
+          ))}
+        </div>
+      </main>
+    );
+  }
+
+  if (!category) {
     return (
       <main className="mx-auto max-w-3xl px-4 py-20 text-center">
         <h1 className="font-display text-3xl font-semibold text-primary">
@@ -31,63 +44,85 @@ export default function CollectionDetailPage() {
     );
   }
 
-  const products = PERFUME_CATALOG.filter((p) => p.familySlug === family.slug);
+  const categoryProducts = products.filter(
+    (p) => (p.categorySlug ?? p.familySlug) === category.slug,
+  );
 
   return (
     <main className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8 lg:py-14">
-      {/* Switcher tabs across all 5 families */}
+      {/* Switcher tabs across all DB categories */}
       <div className="flex flex-wrap items-center gap-2 pb-6">
         <Link
           href="/collections"
           className="rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-semibold text-primary hover:border-secondary"
         >
-          ← All Families
+          ← All Collections
         </Link>
-        {FRAGRANCE_FAMILIES.map((f) => (
+        {categories.map((c) => (
           <Link
-            key={f.slug}
-            href={`/collections/${f.slug}`}
+            key={c.id}
+            href={`/collections/${c.slug}`}
             className={cn(
               'rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors',
-              f.slug === family.slug
+              c.slug === category.slug
                 ? 'bg-primary text-primary-foreground'
                 : 'border border-border bg-card text-foreground hover:border-secondary hover:bg-accent/50',
             )}
           >
-            {f.name}
+            {c.name}
           </Link>
         ))}
       </div>
 
       {/* Collection Banner */}
       <div className="rounded-3xl border border-border bg-gradient-to-r from-accent via-card to-accent p-8 shadow-soft sm:p-12">
-        <p className="text-xs font-bold uppercase tracking-[0.25em] text-secondary">
-          {family.tagline}
-        </p>
+        {category.tagline && (
+          <p className="text-xs font-bold uppercase tracking-[0.25em] text-secondary">
+            {category.tagline}
+          </p>
+        )}
         <h1 className="mt-2 font-display text-3xl font-semibold text-primary sm:text-5xl">
-          {family.name} Fragrance Family
+          {category.name}
         </h1>
-        <p className="mt-3 max-w-2xl text-sm leading-relaxed text-muted-foreground sm:text-base">
-          {family.description}
-        </p>
-        <div className="mt-5 flex flex-wrap gap-2">
-          {family.notesPreview.map((note) => (
-            <span
-              key={note}
-              className="rounded-full border border-border bg-card px-3.5 py-1 text-xs font-semibold text-primary"
-            >
-              Signature Note: {note}
-            </span>
-          ))}
-        </div>
+        {category.description && (
+          <p className="mt-3 max-w-2xl text-sm leading-relaxed text-muted-foreground sm:text-base">
+            {category.description}
+          </p>
+        )}
+        {category.notesPreview && category.notesPreview.length > 0 && (
+          <div className="mt-5 flex flex-wrap gap-2">
+            {category.notesPreview.map((note) => (
+              <span
+                key={note}
+                className="rounded-full border border-border bg-card px-3.5 py-1 text-xs font-semibold text-primary"
+              >
+                Signature Note: {note}
+              </span>
+            ))}
+          </div>
+        )}
       </div>
 
-      {/* Products in this Family */}
-      <div className="mt-10 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
-        {products.map((product) => (
-          <ProductCard key={product.id} product={product} />
-        ))}
-      </div>
+      {/* Products in this Category */}
+      {categoryProducts.length > 0 ? (
+        <div className="mt-10 grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4">
+          {categoryProducts.map((product) => (
+            <ProductCard key={product.id} product={product} />
+          ))}
+        </div>
+      ) : (
+        <div className="mt-10 rounded-2xl border border-border bg-card p-10 text-center shadow-soft">
+          <h2 className="font-display text-2xl font-semibold text-primary">
+            No Products in This Collection Yet
+          </h2>
+          <Link
+            href="/shop"
+            className="mt-5 inline-flex h-10 items-center rounded-lg bg-primary px-5 text-xs font-semibold text-primary-foreground hover:bg-secondary"
+          >
+            Browse All Fragrances
+          </Link>
+        </div>
+      )}
     </main>
   );
 }

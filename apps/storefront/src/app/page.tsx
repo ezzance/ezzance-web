@@ -7,18 +7,10 @@ import {
   ArrowRight,
   ChevronLeft,
   ChevronRight,
-  ShieldCheck,
-  Sparkles,
-  Truck,
   X,
 } from 'lucide-react';
-import {
-  PERFUME_CATALOG,
-  mapApiProductToPerfumeProduct,
-  type ApiProductPayload,
-  type PerfumeProduct,
-} from '@/lib/store-data';
-import { PerfumeBottleVisual } from '@/components/perfume-bottle-visual';
+import { useStore } from '@/context/store-context';
+import { notify } from '@/lib/notify';
 import { ProductCard } from '@/components/product-card';
 
 export interface HeroSlideBanner {
@@ -40,18 +32,19 @@ export interface ShowcaseCategory {
 }
 
 export default function HomePage() {
+  const { products: catalogProducts, categories: dbCategories, catalogLoading } = useStore();
   const [heroSlides, setHeroSlides] = useState<HeroSlideBanner[]>([]);
   const [bannersLoading, setBannersLoading] = useState(true);
-  const [showcaseCategories, setShowcaseCategories] = useState<ShowcaseCategory[]>([]);
-  const [categoriesLoading, setCategoriesLoading] = useState(true);
-  const [catalogProducts, setCatalogProducts] = useState<PerfumeProduct[]>(PERFUME_CATALOG);
+  const [communityUrl, setCommunityUrl] = useState('');
+  const showcaseCategories: ShowcaseCategory[] = dbCategories.slice(0, 6);
+  const categoriesLoading = catalogLoading;
   const [heroIndex, setHeroIndex] = useState(0);
   const [railOffset, setRailOffset] = useState(0);
   const [storyModalOpen, setStoryModalOpen] = useState(false);
   const touchStartXRef = useRef<number | null>(null);
   const touchStartYRef = useRef<number | null>(null);
 
-  // Fetch Admin-configured Homepage Hero Banners & Categories strictly from NestJS API
+  // Fetch Admin-configured Homepage Hero Banners strictly from NestJS API
   useEffect(() => {
     const apiBase = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000/api/v1';
 
@@ -97,39 +90,11 @@ export default function HomePage() {
         setBannersLoading(false);
       });
 
-    void fetch(`${apiBase}/categories`)
+    void fetch(`${apiBase}/settings`)
       .then((res) => (res.ok ? res.json() : null))
-      .then(
-        (
-          payload: {
-            data?: Array<{
-              id: string;
-              slug: string;
-              name: string;
-              shortName?: string;
-              imageUrl?: string | null;
-              isActive?: boolean;
-            }>;
-          } | null,
-        ) => {
-          const rows = payload?.data?.filter((c) => c.isActive !== false) ?? [];
-          setShowcaseCategories(rows.slice(0, 6));
-        },
-      )
-      .catch(() => {
-        setShowcaseCategories([]);
-      })
-      .finally(() => {
-        setCategoriesLoading(false);
-      });
-
-    void fetch(`${apiBase}/products`)
-      .then((res) => (res.ok ? res.json() : null))
-      .then((payload: { data?: ApiProductPayload[] } | null) => {
-        const rows = payload?.data ?? [];
-        if (rows.length > 0) {
-          setCatalogProducts(rows.map(mapApiProductToPerfumeProduct));
-        }
+      .then((payload: { data?: { whatsappCommunityUrl?: string | null } } | null) => {
+        const url = payload?.data?.whatsappCommunityUrl?.trim() ?? '';
+        setCommunityUrl(url);
       })
       .catch(() => null);
   }, []);
@@ -422,7 +387,7 @@ export default function HomePage() {
               href="/shop"
               className="text-xs font-semibold text-primary underline-offset-4 hover:underline"
             >
-              View All {PERFUME_CATALOG.length} Fragrances Ã¢â€ â€™
+              View All {catalogProducts.length} Fragrances →
             </Link>
             <div className="flex items-center gap-2">
               <button
@@ -479,95 +444,40 @@ export default function HomePage() {
       ))}
 
       {/* =====================================================================
-          SECTION 5: LIMITED EDITION COLLECTION SHOWCASE
+          SECTION 5: JOIN OUR COMMUNITY
          ===================================================================== */}
-      <section className="relative isolate overflow-hidden border-b border-border bg-gradient-to-r from-accent/60 via-background to-accent/60 py-14 sm:py-20">
-        <div className="mx-auto grid max-w-7xl items-center gap-10 px-4 sm:px-6 lg:grid-cols-12 lg:px-8">
-          <div className="lg:col-span-6">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1 text-xs font-semibold text-primary shadow-2xs">
-              <Sparkles className="size-3.5 text-secondary" />
-              Numbered Small Batches
-            </span>
-
-            <h2 className="mt-4 font-display text-3xl font-semibold leading-tight text-primary sm:text-4xl lg:text-5xl">
-              Limited Edition Collection
+      <section className="border-t border-border bg-accent/55 py-8 sm:py-14">
+        <div className="mx-auto max-w-3xl px-4 sm:px-6 lg:px-8">
+          <div className="rounded-2xl border border-border bg-card px-5 py-7 text-center shadow-soft sm:rounded-3xl sm:px-10 sm:py-11">
+            <h2 className="font-display text-2xl font-semibold text-primary sm:text-4xl">
+              Join Our Community
             </h2>
 
-            <p className="mt-3 max-w-md text-sm leading-relaxed text-muted-foreground sm:text-base">
-              Exclusive inspired fragrances aged in limited batches. Once a batch is sold out,
-              it rests in our vault until the next seasonal maceration.
+            <p className="mx-auto mt-2 max-w-md text-xs leading-relaxed text-muted-foreground sm:mt-3 sm:text-sm">
+              Get pre-launch updates, early drops, and exclusive offer prices.
             </p>
 
-            <div className="mt-7">
-              <Link
-                href="/shop?filter=limited"
-                className="inline-flex h-12 items-center gap-2.5 rounded-lg bg-primary px-6 text-sm font-semibold text-primary-foreground shadow-card transition-colors hover:bg-secondary"
-              >
-                Explore Limited Edition
-                <ArrowRight className="size-4" />
-              </Link>
-            </div>
-          </div>
-
-          <div className="lg:col-span-6">
-            <div className="relative mx-auto flex max-w-lg items-center justify-center">
-              <PerfumeBottleVisual
-                style={{
-                  glassColor: '#6E3F19',
-                  liquidColor: '#B47C47',
-                  capColor: '#583113',
-                  labelBg: '#FFFBF7',
-                  labelText: '#583113',
-                  shape: 'square',
-                }}
-                brandTitle="EZZANCE"
-                subtitle="LIMITED RESERVE"
-                sizeLabel="100 ml | EXTRAIT DE PARFUM"
-                variant="limited"
-              />
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* =====================================================================
-          SECTION 6: ATELIER GUARANTEES BAR
-         ===================================================================== */}
-      <section className="bg-background py-12">
-        <div className="mx-auto grid max-w-7xl gap-6 px-4 sm:grid-cols-3 sm:px-6 lg:px-8">
-          <div className="flex items-start gap-4 rounded-xl border border-border bg-card p-5 shadow-soft">
-            <Sparkles className="mt-0.5 size-6 shrink-0 text-secondary" />
-            <div>
-              <h3 className="font-display text-base font-semibold text-primary">
-                High-Oil Extrait Formulation
-              </h3>
-              <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                25%Ã¢â‚¬â€œ30% pure parfum oil concentration for 12Ã¢â‚¬â€œ16 hours of rich skin performance.
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-start gap-4 rounded-xl border border-border bg-card p-5 shadow-soft">
-            <Truck className="mt-0.5 size-6 shrink-0 text-secondary" />
-            <div>
-              <h3 className="font-display text-base font-semibold text-primary">
-                Multi-Country Insured Delivery
-              </h3>
-              <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                Dedicated dispatch across India, UAE, Qatar, Saudi Arabia, UK &amp; USA.
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-start gap-4 rounded-xl border border-border bg-card p-5 shadow-soft">
-            <ShieldCheck className="mt-0.5 size-6 shrink-0 text-secondary" />
-            <div>
-              <h3 className="font-display text-base font-semibold text-primary">
-                Razorpay &amp; Stripe Protected
-              </h3>
-              <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                Country-native checkout with UPI/Cards in India and Stripe internationally.
-              </p>
+            <div className="mt-5 sm:mt-6">
+              {communityUrl ? (
+                <a
+                  href={communityUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary px-7 text-xs font-semibold text-primary-foreground shadow-soft transition-all hover:bg-secondary active:scale-[0.98] sm:h-12 sm:w-auto sm:text-sm"
+                >
+                  <span>Join Community</span>
+                  <ArrowRight className="size-4" />
+                </a>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => notify.info('Community invite link will be available shortly.')}
+                  className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary px-7 text-xs font-semibold text-primary-foreground shadow-soft transition-all hover:bg-secondary active:scale-[0.98] sm:h-12 sm:w-auto sm:text-sm"
+                >
+                  <span>Join Community</span>
+                  <ArrowRight className="size-4" />
+                </button>
+              )}
             </div>
           </div>
         </div>

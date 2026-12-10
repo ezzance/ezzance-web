@@ -2,11 +2,53 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, ChevronDown } from 'lucide-react';
 import { notify } from '@/lib/notify';
+import { cn } from '@/lib/utils';
+
+const FOOTER_LINK_SECTIONS = [
+  {
+    id: 'shop',
+    title: 'Shop',
+    links: [
+      { href: '/shop', label: 'All Fragrances' },
+      { href: '/shop?filter=bestsellers', label: 'Best Sellers' },
+      { href: '/shop?filter=new', label: 'New Arrivals' },
+      { href: '/shop?filter=limited', label: 'Limited Edition' },
+      { href: '/track-order', label: 'Track Order' },
+    ],
+  },
+  {
+    id: 'collections',
+    title: 'Collections',
+    links: [
+      { href: '/shop?gender=Men', label: "Men's Collection" },
+      { href: '/shop?gender=Women', label: "Women's Collection" },
+      { href: '/collections/oud', label: 'Oud Collection' },
+      { href: '/collections/fresh-citrus', label: 'Fresh & Citrus' },
+      { href: '/collections/oriental', label: 'Oriental & Amber' },
+    ],
+  },
+  {
+    id: 'about',
+    title: 'About',
+    links: [
+      { href: '/about', label: 'Our Story' },
+      { href: '/about#craft', label: 'Quality & Craft' },
+      { href: '/contact', label: 'Contact Us' },
+      { href: '/privacy', label: 'Privacy Policy' },
+      { href: '/terms', label: 'Terms & Shipping' },
+    ],
+  },
+];
 
 export function SiteFooter() {
   const [email, setEmail] = useState('');
+  const [openSection, setOpenSection] = useState<string | null>(null);
+
+  const toggleSection = (id: string) => {
+    setOpenSection((prev) => (prev === id ? null : id));
+  };
 
   const handleSubscribe = (e: React.FormEvent) => {
     e.preventDefault();
@@ -21,7 +63,7 @@ export function SiteFooter() {
   return (
     <footer className="border-t border-border bg-accent/65 text-foreground">
       <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8 lg:py-16">
-        <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-12">
+        <div className="grid gap-6 sm:grid-cols-2 sm:gap-10 lg:grid-cols-12">
           {/* Column 1: Brand Identity */}
           <div className="lg:col-span-4">
             <Link href="/" className="inline-block">
@@ -45,107 +87,47 @@ export function SiteFooter() {
             </div>
           </div>
 
-          {/* Column 2: Shop */}
-          <div className="lg:col-span-2">
-            <h3 className="font-sans text-xs font-bold uppercase tracking-[0.2em] text-primary">
-              Shop
-            </h3>
-            <ul className="mt-4 space-y-2.5 text-sm text-muted-foreground">
-              <li>
-                <Link href="/shop" className="hover:text-primary">
-                  All Fragrances
-                </Link>
-              </li>
-              <li>
-                <Link href="/shop?filter=bestsellers" className="hover:text-primary">
-                  Best Sellers
-                </Link>
-              </li>
-              <li>
-                <Link href="/shop?filter=new" className="hover:text-primary">
-                  New Arrivals
-                </Link>
-              </li>
-              <li>
-                <Link href="/shop?filter=limited" className="hover:text-primary">
-                  Limited Edition
-                </Link>
-              </li>
-              <li>
-                <Link href="/track-order" className="hover:text-primary">
-                  Track Order
-                </Link>
-              </li>
-            </ul>
-          </div>
-
-          {/* Column 3: Collections */}
-          <div className="lg:col-span-2">
-            <h3 className="font-sans text-xs font-bold uppercase tracking-[0.2em] text-primary">
-              Collections
-            </h3>
-            <ul className="mt-4 space-y-2.5 text-sm text-muted-foreground">
-              <li>
-                <Link href="/shop?gender=Men" className="hover:text-primary">
-                  Men&apos;s Collection
-                </Link>
-              </li>
-              <li>
-                <Link href="/shop?gender=Women" className="hover:text-primary">
-                  Women&apos;s Collection
-                </Link>
-              </li>
-              <li>
-                <Link href="/collections/oud" className="hover:text-primary">
-                  Oud Collection
-                </Link>
-              </li>
-              <li>
-                <Link href="/collections/fresh-citrus" className="hover:text-primary">
-                  Fresh &amp; Citrus
-                </Link>
-              </li>
-              <li>
-                <Link href="/collections/oriental" className="hover:text-primary">
-                  Oriental &amp; Amber
-                </Link>
-              </li>
-            </ul>
-          </div>
-
-          {/* Column 4: About */}
-          <div className="lg:col-span-2">
-            <h3 className="font-sans text-xs font-bold uppercase tracking-[0.2em] text-primary">
-              About
-            </h3>
-            <ul className="mt-4 space-y-2.5 text-sm text-muted-foreground">
-              <li>
-                <Link href="/about" className="hover:text-primary">
-                  Our Story
-                </Link>
-              </li>
-              <li>
-                <Link href="/about#craft" className="hover:text-primary">
-                  Quality &amp; Craft
-                </Link>
-              </li>
-              <li>
-                <Link href="/contact" className="hover:text-primary">
-                  Contact Us
-                </Link>
-              </li>
-              <li>
-                <Link href="/privacy" className="hover:text-primary">
-                  Privacy Policy
-                </Link>
-              </li>
-              <li>
-                <Link href="/terms" className="hover:text-primary">
-                  Terms &amp; Shipping
-                </Link>
-              </li>
-            </ul>
-          </div>
+          {/* Columns 2-4: Shop, Collections, About (Accordion dropdown on mobile, expanded on sm+) */}
+          {FOOTER_LINK_SECTIONS.map((section) => {
+            const isOpen = openSection === section.id;
+            return (
+              <div
+                key={section.id}
+                className="border-b border-border/70 pb-3 sm:border-0 sm:pb-0 lg:col-span-2"
+              >
+                <button
+                  type="button"
+                  onClick={() => toggleSection(section.id)}
+                  aria-expanded={isOpen}
+                  className="flex w-full items-center justify-between py-1 text-left sm:pointer-events-none sm:py-0"
+                >
+                  <h3 className="font-sans text-xs font-bold uppercase tracking-[0.2em] text-primary">
+                    {section.title}
+                  </h3>
+                  <ChevronDown
+                    className={cn(
+                      'size-4 text-primary transition-transform duration-200 sm:hidden',
+                      isOpen && 'rotate-180',
+                    )}
+                  />
+                </button>
+                <ul
+                  className={cn(
+                    'mt-3 space-y-2.5 text-sm text-muted-foreground sm:mt-4 sm:block',
+                    isOpen ? 'block' : 'hidden',
+                  )}
+                >
+                  {section.links.map((link) => (
+                    <li key={link.href}>
+                      <Link href={link.href} className="hover:text-primary">
+                        {link.label}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            );
+          })}
 
           {/* Column 5: Stay Updated Newsletter */}
           <div className="sm:col-span-2 lg:col-span-2">

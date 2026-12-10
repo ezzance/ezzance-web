@@ -2,9 +2,8 @@
 
 import { useEffect } from 'react';
 import Link from 'next/link';
-import { ArrowRight, Minus, Plus, ShoppingBag, Sparkles, Trash2, X } from 'lucide-react';
+import { ArrowRight, Minus, Plus, ShoppingBag, Trash2, X } from 'lucide-react';
 import { useStore } from '@/context/store-context';
-import { PERFUME_CATALOG } from '@/lib/store-data';
 import { PerfumeBottleVisual } from '@/components/perfume-bottle-visual';
 
 export function CartDrawer() {
@@ -20,17 +19,22 @@ export function CartDrawer() {
     formatPrice,
     updateQuantity,
     removeFromCart,
-    getVariantPrice,
+    getCartItemUnitPrice,
+    getCartItemImage,
   } = useStore();
 
   useEffect(() => {
     if (!isCartOpen) return;
 
-    const prevOverflow = document.body.style.overflow;
+    const prevBodyOverflow = document.body.style.overflow;
+    const prevHtmlOverflow = document.documentElement.style.overflow;
+    const prevBodyOverscroll = document.body.style.overscrollBehavior;
     const prevPaddingRight = document.body.style.paddingRight;
     const scrollbarWidth = window.innerWidth - document.documentElement.clientWidth;
 
+    document.documentElement.style.overflow = 'hidden';
     document.body.style.overflow = 'hidden';
+    document.body.style.overscrollBehavior = 'none';
     if (scrollbarWidth > 0) {
       document.body.style.paddingRight = `${scrollbarWidth}px`;
     }
@@ -40,7 +44,9 @@ export function CartDrawer() {
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => {
-      document.body.style.overflow = prevOverflow;
+      document.documentElement.style.overflow = prevHtmlOverflow;
+      document.body.style.overflow = prevBodyOverflow;
+      document.body.style.overscrollBehavior = prevBodyOverscroll;
       document.body.style.paddingRight = prevPaddingRight;
       window.removeEventListener('keydown', handleKeyDown);
     };
@@ -63,12 +69,12 @@ export function CartDrawer() {
     >
       {/* Backdrop */}
       <div
-        className="fixed inset-0 bg-primary/40 backdrop-blur-xs transition-opacity"
+        className="fixed inset-0 touch-none overscroll-none bg-primary/40 backdrop-blur-xs transition-opacity"
         onClick={closeCart}
       />
 
-      {/* Right-Side Drawer Panel */}
-      <aside className="relative z-10 flex h-full w-full max-w-md flex-col border-l border-border bg-background shadow-elevated">
+      {/* Right-Side Drawer Panel (leaves a visible gap on the left on mobile so background products remain visible) */}
+      <aside className="relative z-10 flex h-full w-[85vw] max-w-md flex-col border-l border-border bg-background shadow-elevated">
         {/* Drawer Header */}
         <div className="flex items-center justify-between border-b border-border px-5 py-4">
           <div className="flex items-center gap-2.5">
@@ -89,8 +95,7 @@ export function CartDrawer() {
 
         {/* Free Shipping Progress Bar */}
         <div className="border-b border-border bg-accent/55 px-5 py-3">
-          <div className="flex items-center gap-2 text-xs text-primary">
-            <Sparkles className="size-3.5 shrink-0 text-secondary" />
+          <div className="flex items-center text-xs text-primary">
             {remainingForFreeShipping === 0 && cart.length > 0 ? (
               <span>
                 You&apos;ve unlocked <strong>complimentary shipping</strong> in {country.name}!
@@ -136,12 +141,9 @@ export function CartDrawer() {
           ) : (
             <ul className="space-y-4">
               {cart.map((item) => {
-                const product = PERFUME_CATALOG.find((p) => p.id === item.productId);
-                const variant = product?.variants.find((v) => v.id === item.variantId);
-                const unitPrice = variant
-                  ? getVariantPrice(variant).amount
-                  : 1990;
+                const unitPrice = getCartItemUnitPrice(item);
                 const lineTotal = unitPrice * item.quantity;
+                const imageUrl = getCartItemImage(item);
 
                 return (
                   <li
@@ -151,14 +153,24 @@ export function CartDrawer() {
                     <Link
                       href={`/products/${item.productSlug}`}
                       onClick={closeCart}
-                      className="flex w-16 shrink-0 items-center justify-center rounded-lg bg-gradient-to-b from-background to-accent/60 p-1.5"
+                      className="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-gradient-to-b from-background to-accent/60"
                     >
-                      <PerfumeBottleVisual
-                        style={item.bottleStyle}
-                        variant="compact"
-                        subtitle=""
-                        sizeLabel=""
-                      />
+                      {imageUrl ? (
+                        <img
+                          src={imageUrl}
+                          alt={item.productName}
+                          className="h-full w-full object-cover"
+                        />
+                      ) : (
+                        <div className="p-1.5">
+                          <PerfumeBottleVisual
+                            style={item.bottleStyle}
+                            variant="compact"
+                            subtitle=""
+                            sizeLabel=""
+                          />
+                        </div>
+                      )}
                     </Link>
 
                     <div className="flex min-w-0 flex-1 flex-col justify-between">

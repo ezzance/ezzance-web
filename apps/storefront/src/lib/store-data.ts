@@ -117,6 +117,20 @@ export interface FragranceFamily {
 
 export type ProductBadge = 'Bestseller' | 'New' | 'Popular' | 'Limited';
 
+export interface StoreCategory {
+  id: string;
+  slug: string;
+  name: string;
+  shortName: string;
+  tagline?: string | null;
+  description?: string | null;
+  notesPreview?: string[];
+  imageUrl?: string | null;
+  isActive?: boolean;
+  sortOrder?: number;
+  productCount: number;
+}
+
 export interface PerfumeProduct {
   id: string;
   slug: string;
@@ -125,9 +139,10 @@ export interface PerfumeProduct {
   subtitle: string;
   badge?: ProductBadge;
   imageUrl?: string | null;
-  categorySlug?: ProductCategorySlug;
+  images?: string[];
+  categorySlug?: string;
   categoryName?: string;
-  familySlug: FragranceFamilySlug;
+  familySlug: string;
   familyName: string;
   gender: 'Men' | 'Women' | 'Unisex';
   rating: number;
@@ -1035,6 +1050,7 @@ export interface ApiProductPayload {
   shortDescription?: string | null;
   story?: string | null;
   gender?: 'MEN' | 'WOMEN' | 'UNISEX' | string;
+  badge?: string | null;
   rating?: number | string | null;
   reviewCount?: number | null;
   isFeatured?: boolean;
@@ -1043,11 +1059,12 @@ export interface ApiProductPayload {
   isLimitedEdition?: boolean;
   longevity?: string | null;
   sillage?: string | null;
+  occasions?: string[];
   topNotes?: string[];
   heartNotes?: string[];
   baseNotes?: string[];
   category?: { slug: string; name: string } | null;
-  images?: Array<{ url: string }>;
+  images?: Array<{ url: string; altText?: string | null; isPrimary?: boolean }>;
   variants?: Array<{
     id: string;
     sku: string;
@@ -1063,26 +1080,46 @@ export interface ApiProductPayload {
   }>;
 }
 
+const DEFAULT_BOTTLE_STYLE: PerfumeProduct['bottleStyle'] = {
+  glassColor: '#F3DFC6',
+  liquidColor: '#C8925A',
+  capColor: '#583113',
+  labelBg: '#FBF5EE',
+  labelText: '#583113',
+  shape: 'square',
+};
+
+function mapApiBadge(badge?: string | null): ProductBadge | undefined {
+  if (!badge) return undefined;
+  const upper = badge.toUpperCase();
+  if (upper === 'BESTSELLER') return 'Bestseller';
+  if (upper === 'NEW') return 'New';
+  if (upper === 'POPULAR') return 'Popular';
+  if (upper === 'LIMITED') return 'Limited';
+  return undefined;
+}
+
 export function mapApiProductToPerfumeProduct(row: ApiProductPayload): PerfumeProduct {
-  const staticMatch = PERFUME_CATALOG.find((p) => p.slug === row.slug);
   const genderNormalized: 'Men' | 'Women' | 'Unisex' =
     row.gender === 'MEN' ? 'Men' : row.gender === 'WOMEN' ? 'Women' : 'Unisex';
 
   const mappedVariants: ProductVariant[] =
     row.variants && row.variants.length > 0
-      ? row.variants.map((v, idx) => {
+      ? row.variants.map((v) => {
           const prices = {} as ProductVariant['prices'];
+          const inrMatch = v.countryPrices?.find(
+            (cp) => cp.country?.code === 'IN' || cp.currencyCode === 'INR',
+          );
           for (const c of SUPPORTED_COUNTRIES) {
             const match = v.countryPrices?.find(
               (cp) => cp.country?.code === c.code || cp.currencyCode === c.currency,
             );
-            const fallbackAmount =
-              staticMatch?.variants[idx]?.prices[c.code]?.amount ?? 1990;
+            const fallbackAmount = inrMatch ? Number(inrMatch.amount) : 0;
             prices[c.code] = {
               amount: match ? Number(match.amount) : fallbackAmount,
               compareAtAmount: match?.compareAtAmount
                 ? Number(match.compareAtAmount)
-                : staticMatch?.variants[idx]?.prices[c.code]?.compareAtAmount,
+                : undefined,
               currency: c.currency,
             };
           }
@@ -1094,41 +1131,47 @@ export function mapApiProductToPerfumeProduct(row: ApiProductPayload): PerfumePr
               v.concentration === 'EXTRAIT_DE_PARFUM'
                 ? 'Extrait de Parfum'
                 : 'Eau de Parfum',
-            stock: v.inventory?.stockOnHand ?? 25,
+            stock: v.inventory?.stockOnHand ?? 0,
             prices,
           };
         })
-      : (staticMatch?.variants ?? PERFUME_CATALOG[0]!.variants);
+      : [];
+
+  const imageUrls = (row.images ?? [])
+    .map((img) => img.url?.trim())
+    .filter((u): u is string => Boolean(u));
 
   return {
     id: row.id,
     slug: row.slug,
     name: row.name,
-    inspiredBy: row.inspiredBy,
-    subtitle: row.subtitle ?? staticMatch?.subtitle ?? '',
-    imageUrl: row.images?.[0]?.url ?? null,
-    categorySlug: (row.category?.slug as ProductCategorySlug) ?? staticMatch?.categorySlug,
-    categoryName: row.category?.name ?? staticMatch?.categoryName,
-    familySlug: (row.category?.slug as FragranceFamilySlug) ?? staticMatch?.familySlug ?? 'woody',
-    familyName: row.category?.name ?? staticMatch?.familyName ?? 'Signature',
+    inspiredBy: row.inspiredBy ?? '',
+    subtitle: row.subtitle ?? '',
+    badge: mapApiBadge(row.badge),
+    imageUrl: imageUrls[0] ?? null,
+    images: imageUrls,
+    categorySlug: row.category?.slug ?? undefined,
+    categoryName: row.category?.name ?? undefined,
+    familySlug: row.category?.slug ?? 'perfumes',
+    familyName: row.category?.name ?? 'Signature',
     gender: genderNormalized,
-    rating: row.rating ? Number(row.rating) : (staticMatch?.rating ?? 4.9),
-    reviewCount: row.reviewCount ?? staticMatch?.reviewCount ?? 120,
-    isFeatured: row.isFeatured ?? staticMatch?.isFeatured ?? false,
-    isBestseller: row.isBestseller ?? staticMatch?.isBestseller ?? false,
-    isLimitedEdition: row.isLimitedEdition ?? staticMatch?.isLimitedEdition ?? false,
-    isNewArrival: row.isNewArrival ?? staticMatch?.isNewArrival ?? false,
-    shortDescription: row.shortDescription ?? staticMatch?.shortDescription ?? '',
-    story: row.story ?? staticMatch?.story ?? '',
-    longevity: row.longevity ?? staticMatch?.longevity ?? '12+ Hours',
-    sillage: row.sillage ?? staticMatch?.sillage ?? 'Strong',
-    occasion: staticMatch?.occasion ?? ['Signature Luxury'],
+    rating: row.rating ? Number(row.rating) : 0,
+    reviewCount: row.reviewCount ?? 0,
+    isFeatured: row.isFeatured ?? false,
+    isBestseller: row.isBestseller ?? false,
+    isLimitedEdition: row.isLimitedEdition ?? false,
+    isNewArrival: row.isNewArrival ?? false,
+    shortDescription: row.shortDescription ?? '',
+    story: row.story ?? row.shortDescription ?? '',
+    longevity: row.longevity ?? '12+ Hours',
+    sillage: row.sillage ?? 'Strong',
+    occasion: row.occasions?.length ? row.occasions : [],
     notes: {
-      top: row.topNotes?.length ? row.topNotes : (staticMatch?.notes.top ?? []),
-      heart: row.heartNotes?.length ? row.heartNotes : (staticMatch?.notes.heart ?? []),
-      base: row.baseNotes?.length ? row.baseNotes : (staticMatch?.notes.base ?? []),
+      top: row.topNotes ?? [],
+      heart: row.heartNotes ?? [],
+      base: row.baseNotes ?? [],
     },
-    bottleStyle: staticMatch?.bottleStyle ?? PERFUME_CATALOG[0]!.bottleStyle,
+    bottleStyle: DEFAULT_BOTTLE_STYLE,
     variants: mappedVariants,
   };
 }

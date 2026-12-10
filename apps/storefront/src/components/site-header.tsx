@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import {
@@ -67,39 +67,67 @@ const SOCIAL_LINKS = [
   },
 ];
 
-// Header Navigation Links & Categories matching reference structure
-const NAV_CATEGORIES = [
-  { href: '/', label: 'Home' },
-  {
-    href: '/shop?category=perfumes',
-    label: 'Perfumes',
-    hasDropdown: true,
-    children: [
-      { href: '/shop?category=perfumes', label: 'All Perfumes' },
-      { href: '/shop?category=perfumes&gender=Men', label: 'Men Perfume' },
-      { href: '/shop?category=perfumes&gender=Women', label: 'Women Perfume' },
-      { href: '/shop?category=perfumes&gender=Unisex', label: 'Unisex Perfume' },
-    ],
-  },
-  { href: '/shop?category=musk-oil', label: 'Musk Oil' },
-  { href: '/shop?category=body-mist', label: 'Body Mist' },
-  { href: '/shop?category=hair-mist', label: 'Hair Mist' },
-  { href: '/shop?category=air-freshener', label: 'Air Freshener' },
-  { href: '/shop?category=travel-spray', label: 'Travel Spray' },
-  { href: '/shop?category=bukhoor', label: 'Bukhoor' },
-  { href: '/contact', label: 'Contact' },
-];
+type NavCategoryItem = {
+  href: string;
+  label: string;
+  hasDropdown?: boolean;
+  children?: Array<{ href: string; label: string }>;
+};
 
 export function SiteHeader() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const router = useRouter();
-  const { country, setCountryCode, cartCount, wishlist, subtotal, formatPrice, openCart } =
-    useStore();
+  const {
+    categories,
+    country,
+    setCountryCode,
+    cartCount,
+    wishlist,
+    subtotal,
+    formatPrice,
+    openCart,
+  } = useStore();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [perfumesDropdownOpen, setPerfumesDropdownOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState(searchParams.get('q') ?? '');
   const dropdownTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+
+  const navCategories: NavCategoryItem[] = [
+    { href: '/', label: 'Home' },
+    ...categories.map((cat): NavCategoryItem => {
+      if (cat.slug === 'perfumes') {
+        return {
+          href: `/shop?category=${cat.slug}`,
+          label: cat.name,
+          hasDropdown: true,
+          children: [
+            { href: `/shop?category=${cat.slug}`, label: `All ${cat.name}` },
+            { href: `/shop?category=${cat.slug}&gender=Men`, label: 'Men Perfume' },
+            { href: `/shop?category=${cat.slug}&gender=Women`, label: 'Women Perfume' },
+            { href: `/shop?category=${cat.slug}&gender=Unisex`, label: 'Unisex Perfume' },
+          ],
+        };
+      }
+      return {
+        href: `/shop?category=${cat.slug}`,
+        label: cat.name,
+      };
+    }),
+    { href: '/contact', label: 'Contact' },
+  ];
+
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const prevBodyOverflow = document.body.style.overflow;
+    const prevHtmlOverflow = document.documentElement.style.overflow;
+    document.documentElement.style.overflow = 'hidden';
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.documentElement.style.overflow = prevHtmlOverflow;
+      document.body.style.overflow = prevBodyOverflow;
+    };
+  }, [mobileMenuOpen]);
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -147,10 +175,10 @@ export function SiteHeader() {
 
   return (
     <>
-      {/* 1. Top Announcement Bar (Black / Dark Contrast or Rich Accent as in reference) */}
+      {/* 1. Top Announcement Bar */}
       <div className="border-b border-primary/10 bg-primary text-primary-foreground text-xs">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-2 sm:px-6 lg:px-8">
-          {/* Social Icons (left) */}
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-2.5 px-3 py-2 sm:gap-4 sm:px-6 lg:px-8">
+          {/* Social Icons (left, desktop) */}
           <div className="hidden items-center gap-3 md:flex">
             {SOCIAL_LINKS.map((s) => (
               <a
@@ -166,8 +194,24 @@ export function SiteHeader() {
             ))}
           </div>
 
-          {/* Announcement Promotion (Center) */}
-          <p className="mx-auto flex items-center justify-center gap-2 truncate text-center font-medium tracking-wide text-[11px] sm:text-xs">
+          {/* Mobile: Smooth auto-scrolling announcement ticker */}
+          <div className="relative min-w-0 flex-1 overflow-hidden sm:hidden">
+            <div className="animate-announcement-marquee items-center gap-6 whitespace-nowrap text-[11px] font-medium tracking-wide">
+              <span className="inline-flex items-center gap-1.5">
+                <Sparkles className="size-3 shrink-0 text-secondary" />
+                Buy 2 Get 1 Free — Limited Time! &bull; Free delivery on orders above{' '}
+                <strong>{formatPrice(country.freeShippingThreshold)}</strong>
+              </span>
+              <span className="inline-flex items-center gap-1.5" aria-hidden="true">
+                <Sparkles className="size-3 shrink-0 text-secondary" />
+                Buy 2 Get 1 Free — Limited Time! &bull; Free delivery on orders above{' '}
+                <strong>{formatPrice(country.freeShippingThreshold)}</strong>
+              </span>
+            </div>
+          </div>
+
+          {/* Desktop: Centered static announcement */}
+          <p className="mx-auto hidden items-center justify-center gap-2 truncate text-center text-xs font-medium tracking-wide sm:flex">
             <Sparkles className="size-3.5 shrink-0 text-secondary" />
             <span>
               Buy 2 Get 1 Free — Limited Time! &bull; Free delivery on orders above{' '}
@@ -184,13 +228,20 @@ export function SiteHeader() {
               Track Order
             </Link>
 
-            <label className="relative inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-primary-foreground/20 bg-primary-foreground/10 px-2.5 py-0.5 text-[11px] font-semibold text-primary-foreground transition-colors hover:bg-primary-foreground/20">
-              <Globe className="size-3 text-secondary" />
+            <label className="relative inline-flex cursor-pointer items-center gap-1 rounded-full border border-primary-foreground/20 bg-primary-foreground/10 px-2 py-0.5 text-[11px] font-semibold text-primary-foreground transition-colors hover:bg-primary-foreground/20 sm:gap-1.5 sm:px-2.5">
+              <Globe className="size-3 shrink-0 text-secondary" />
+              <span className="whitespace-nowrap sm:hidden">
+                {country.code} · {country.currency}
+              </span>
+              <span className="hidden whitespace-nowrap sm:inline">
+                {country.flag} {country.name} ({country.currency})
+              </span>
+              <ChevronDown className="size-3 shrink-0 text-secondary" />
               <select
                 aria-label="Select country and currency"
                 value={country.code}
                 onChange={(e) => setCountryCode(e.target.value as CountryCode)}
-                className="cursor-pointer appearance-none bg-transparent pr-4 text-primary-foreground focus:outline-none"
+                className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
               >
                 {SUPPORTED_COUNTRIES.map((c) => (
                   <option
@@ -202,7 +253,6 @@ export function SiteHeader() {
                   </option>
                 ))}
               </select>
-              <ChevronDown className="pointer-events-none absolute right-1.5 size-3 text-secondary" />
             </label>
           </div>
         </div>
@@ -276,14 +326,13 @@ export function SiteHeader() {
               )}
             </Link>
 
-            {/* Account Pill Button */}
+            {/* Account Icon Button (Desktop only; mobile uses sidebar drawer) */}
             <Link
               href="/account"
               aria-label="Customer account"
-              className="inline-flex h-10 items-center gap-2 rounded-full border border-border bg-card px-3.5 sm:px-4 text-xs font-semibold text-primary transition-colors hover:border-secondary hover:bg-accent"
+              className="hidden size-10 items-center justify-center rounded-full border border-border bg-card text-primary transition-colors hover:border-secondary hover:bg-accent lg:inline-flex"
             >
-              <User className="size-4 text-primary" />
-              <span className="hidden sm:inline">Account</span>
+              <User className="size-4" />
             </Link>
 
             {/* Cart Pill Button (quantity only, opens right-side drawer) */}
@@ -303,13 +352,13 @@ export function SiteHeader() {
         <div className="border-t border-border/60 px-4 py-2 sm:hidden">
           <form onSubmit={handleSearchSubmit} className="relative">
             <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-            <input
-              type="search"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search perfumes, mists, notes..."
-              className="h-10 w-full rounded-full border border-border bg-card pl-10 pr-9 text-xs text-foreground placeholder:text-muted-foreground/70 focus:border-secondary focus:outline-none"
-            />
+              <input
+                type="search"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search perfumes, mists, notes..."
+                className="h-10 w-full rounded-full border border-border bg-card pl-10 pr-9 text-base text-foreground placeholder:text-sm placeholder:text-muted-foreground/70 focus:border-secondary focus:outline-none"
+              />
             {searchQuery && (
               <button
                 type="button"
@@ -329,7 +378,7 @@ export function SiteHeader() {
               aria-label="Category Navigation"
               className="no-scrollbar flex items-center justify-start lg:justify-center gap-1 overflow-x-auto lg:overflow-visible py-1.5 text-xs sm:text-sm font-medium whitespace-nowrap"
             >
-              {NAV_CATEGORIES.map((cat) => {
+              {navCategories.map((cat) => {
                 const active = isLinkActive(cat.href);
 
                 if (cat.hasDropdown) {
@@ -431,7 +480,7 @@ export function SiteHeader() {
                   Fragrance Collections
                 </p>
                 <nav className="mt-2 flex flex-col gap-1">
-                  {NAV_CATEGORIES.map((cat) => {
+                  {navCategories.map((cat) => {
                     if (cat.hasDropdown) {
                       return (
                         <div key={cat.label} className="flex flex-col">
@@ -497,9 +546,10 @@ export function SiteHeader() {
                   <Link
                     href="/account"
                     onClick={() => setMobileMenuOpen(false)}
-                    className="rounded-lg px-3.5 py-2 text-foreground hover:bg-accent"
+                    className="flex items-center gap-2.5 rounded-lg px-3.5 py-2 font-medium text-foreground hover:bg-accent"
                   >
-                    My Account
+                    <User className="size-4 text-primary" />
+                    <span>My Account</span>
                   </Link>
                   <Link
                     href="/shop?filter=wishlist"

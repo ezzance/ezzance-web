@@ -10,7 +10,6 @@ import {
   Trash2,
   Truck,
 } from 'lucide-react';
-import { PERFUME_CATALOG } from '@/lib/store-data';
 import { useStore } from '@/context/store-context';
 import { PerfumeBottleVisual } from '@/components/perfume-bottle-visual';
 
@@ -24,6 +23,8 @@ export default function CartPage() {
     formatPrice,
     updateQuantity,
     removeFromCart,
+    getCartItemUnitPrice,
+    getCartItemImage,
   } = useStore();
 
   if (cart.length === 0) {
@@ -85,13 +86,9 @@ export default function CartPage() {
           </div>
 
           {cart.map((item) => {
-            const product = PERFUME_CATALOG.find((p) => p.id === item.productId);
-            const variant = product?.variants.find((v) => v.id === item.variantId);
-            const unitPrice =
-              variant?.prices[country.code]?.amount ??
-              variant?.prices.IN.amount ??
-              1990;
+            const unitPrice = getCartItemUnitPrice(item);
             const lineTotal = unitPrice * item.quantity;
+            const imageUrl = getCartItemImage(item);
 
             return (
               <div
@@ -101,12 +98,20 @@ export default function CartPage() {
                 <div className="flex items-center gap-4">
                   <Link
                     href={`/products/${item.productSlug}`}
-                    className="flex size-24 shrink-0 items-center justify-center rounded-xl border border-border bg-accent/55"
+                    className="flex size-24 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-border bg-accent/55"
                   >
-                    <PerfumeBottleVisual
-                      style={item.bottleStyle}
-                      variant="compact"
-                    />
+                    {imageUrl ? (
+                      <img
+                        src={imageUrl}
+                        alt={item.productName}
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      <PerfumeBottleVisual
+                        style={item.bottleStyle}
+                        variant="compact"
+                      />
+                    )}
                   </Link>
 
                   <div>

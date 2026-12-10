@@ -4,23 +4,25 @@ import { Suspense, useMemo, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { Search } from 'lucide-react';
-import { PERFUME_CATALOG } from '@/lib/store-data';
+import { useStore } from '@/context/store-context';
 import { ProductCard } from '@/components/product-card';
 
 function SearchContent() {
   const searchParams = useSearchParams();
+  const { products, catalogLoading } = useStore();
   const initialQuery = searchParams.get('q') ?? '';
   const [query, setQuery] = useState(initialQuery);
 
   const results = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return PERFUME_CATALOG;
-    return PERFUME_CATALOG.filter((p) =>
+    if (!q) return products;
+    return products.filter((p) =>
       [
         p.name,
         p.inspiredBy,
         p.subtitle,
         p.familyName,
+        p.categoryName ?? '',
         p.gender,
         ...p.notes.top,
         ...p.notes.heart,
@@ -30,7 +32,7 @@ function SearchContent() {
         .toLowerCase()
         .includes(q),
     );
-  }, [query]);
+  }, [products, query]);
 
   return (
     <main className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8 lg:py-14">
@@ -59,8 +61,17 @@ function SearchContent() {
         {query.trim() ? ` for "${query}"` : ''}
       </p>
 
-      {results.length > 0 ? (
-        <div className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+      {catalogLoading ? (
+        <div className="mt-6 grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4">
+          {[1, 2, 3, 4].map((n) => (
+            <div
+              key={n}
+              className="h-80 animate-pulse rounded-2xl border border-border bg-card"
+            />
+          ))}
+        </div>
+      ) : results.length > 0 ? (
+        <div className="mt-6 grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4">
           {results.map((product) => (
             <ProductCard key={product.id} product={product} />
           ))}
