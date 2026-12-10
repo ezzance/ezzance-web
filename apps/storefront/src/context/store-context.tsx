@@ -11,14 +11,16 @@ import {
 import {
   SUPPORTED_COUNTRIES,
   formatCountryPrice,
-  mapApiProductToPerfumeProduct,
-  type ApiProductPayload,
   type CountryCode,
   type CountryConfig,
   type PerfumeProduct,
   type ProductVariant,
   type StoreCategory,
 } from '@/lib/store-data';
+import {
+  useCategoriesQuery,
+  useProductsQuery,
+} from '@/hooks/use-storefront-queries';
 import { notify } from '@/lib/notify';
 
 export interface CartLineItem {
@@ -139,51 +141,17 @@ function detectCountryFromBrowser(): CountryCode {
 const StoreContext = createContext<StoreContextValue | null>(null);
 
 export function StoreProvider({ children }: { children: ReactNode }) {
-  const [products, setProducts] = useState<PerfumeProduct[]>([]);
-  const [categories, setCategories] = useState<StoreCategory[]>([]);
-  const [catalogLoading, setCatalogLoading] = useState(true);
+  const productsQuery = useProductsQuery();
+  const categoriesQuery = useCategoriesQuery();
+  const products = useMemo(() => productsQuery.data ?? [], [productsQuery.data]);
+  const categories = useMemo(() => categoriesQuery.data ?? [], [categoriesQuery.data]);
+  const catalogLoading = productsQuery.isLoading || categoriesQuery.isLoading;
+
   const [countryCode, setCountryCodeState] = useState<CountryCode>('IN');
   const [cart, setCart] = useState<CartLineItem[]>([]);
   const [wishlist, setWishlist] = useState<string[]>([]);
   const [orders, setOrders] = useState<DemoOrder[]>([]);
   const [isCartOpen, setIsCartOpen] = useState(false);
-
-  // Fetch live products & categories strictly from NestJS API + DB
-  useEffect(() => {
-    const apiBase = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000/api/v1';
-    let cancelled = false;
-
-    void Promise.all([
-      fetch(`${apiBase}/products`)
-        .then((res) => (res.ok ? res.json() : null))
-        .then((payload: { data?: ApiProductPayload[] } | null) => {
-          const rows = payload?.data ?? [];
-          if (!cancelled) {
-            setProducts(rows.map(mapApiProductToPerfumeProduct));
-          }
-        })
-        .catch(() => {
-          if (!cancelled) setProducts([]);
-        }),
-      fetch(`${apiBase}/categories`)
-        .then((res) => (res.ok ? res.json() : null))
-        .then((payload: { data?: StoreCategory[] } | null) => {
-          const rows = payload?.data?.filter((c) => c.isActive !== false) ?? [];
-          if (!cancelled) {
-            setCategories(rows);
-          }
-        })
-        .catch(() => {
-          if (!cancelled) setCategories([]);
-        }),
-    ]).finally(() => {
-      if (!cancelled) setCatalogLoading(false);
-    });
-
-    return () => {
-      cancelled = true;
-    };
-  }, []);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {

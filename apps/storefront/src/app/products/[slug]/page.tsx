@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
@@ -16,33 +16,17 @@ import {
   Star,
   Truck,
 } from 'lucide-react';
-import {
-  mapApiProductToPerfumeProduct,
-  type ApiProductPayload,
-  type PerfumeProduct,
-  type VariantSize,
-} from '@/lib/store-data';
+import type { VariantSize } from '@/lib/store-data';
 import { useStore } from '@/context/store-context';
+import {
+  useCreateReviewMutation,
+  useProductDetailQuery,
+  useProductReviewsQuery,
+} from '@/hooks/use-storefront-queries';
 import { notify } from '@/lib/notify';
 import { PerfumeBottleVisual } from '@/components/perfume-bottle-visual';
 import { ProductCard } from '@/components/product-card';
 import { cn } from '@/lib/utils';
-
-interface ProductReviewItem {
-  id: string;
-  authorName: string;
-  rating: number;
-  title?: string | null;
-  comment: string;
-  isVerified: boolean;
-  createdAt: string;
-}
-
-interface ReviewSummary {
-  averageRating: number;
-  totalReviews: number;
-  distribution: Record<number, number>;
-}
 
 type ReviewSort = 'recent' | 'highest' | 'lowest';
 
@@ -76,6 +60,7 @@ function StarRow({
 export default function ProductDetailPage() {
   const params = useParams<{ slug: string }>();
   const router = useRouter();
+  const slug = params.slug ?? '';
   const {
     products,
     addToCart,
@@ -85,11 +70,20 @@ export default function ProductDetailPage() {
     formatPrice,
   } = useStore();
 
-  const cachedProduct = products.find(
-    (p) => p.slug === params.slug || p.id === params.slug,
-  );
-  const [product, setProduct] = useState<PerfumeProduct | null>(cachedProduct ?? null);
-  const [loading, setLoading] = useState(!cachedProduct);
+  const productQuery = useProductDetailQuery(slug);
+  const reviewsQuery = useProductReviewsQuery(slug);
+  const createReviewMutation = useCreateReviewMutation(slug);
+
+  const product = productQuery.data ?? null;
+  const loading = productQuery.isLoading;
+  const reviews = useMemo(() => reviewsQuery.data?.reviews ?? [], [reviewsQuery.data]);
+  const reviewSummary = reviewsQuery.data?.summary ?? {
+    averageRating: 0,
+    totalReviews: 0,
+    distribution: { 5: 0, 4: 0, 3: 0, 2: 0, 1: 0 },
+  };
+  const reviewsLoading = reviewsQuery.isLoading;
+
   const [selectedSize, setSelectedSize] = useState<VariantSize>('50ml');
   const [selectedImageIdx, setSelectedImageIdx] = useState(0);
   const [quantity, setQuantity] = useState(1);
@@ -98,14 +92,7 @@ export default function ProductDetailPage() {
   const [descExpanded, setDescExpanded] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
 
-  // Reviews state
-  const [reviews, setReviews] = useState<ProductReviewItem[]>([]);
-  const [reviewSummary, setReviewSummary] = useState<ReviewSummary>({
-    averageRating: 0,
-    totalReviews: 0,
-    distribution: { 5: 0, 4: 0, 3: 0, 2: 0, 1: 0 },
-  });
-  const [reviewsLoading, setReviewsLoading] = useState(true);
+  // Reviews UI state
   const [reviewSort, setReviewSort] = useState<ReviewSort>('recent');
   const [reviewFormOpen, setReviewFormOpen] = useState(false);
 
@@ -116,70 +103,21 @@ export default function ProductDetailPage() {
   const [hoverRating, setHoverRating] = useState<number | null>(null);
   const [reviewTitle, setReviewTitle] = useState('');
   const [reviewComment, setReviewComment] = useState('');
-  const [submittingReview, setSubmittingReview] = useState(false);
-
-  const apiBase = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000/api/v1';
-
-  const fetchReviews = useCallback(
-    async (slug: string) => {
-      setReviewsLoading(true);
-      try {
-        const res = await fetch(`${apiBase}/products/${encodeURIComponent(slug)}/reviews`);
-        if (!res.ok) return;
-        const payload = (await res.json()) as {
-          data?: { summary: ReviewSummary; reviews: ProductReviewItem[] };
-        };
-        if (payload.data) {
-          setReviewSummary(payload.data.summary);
-          setReviews(payload.data.reviews);
-        }
-      } catch {
-        // Ignore network errors
-      } finally {
-        setReviewsLoading(false);
-      }
-    },
-    [apiBase],
-  );
+  const submittingReview = createReviewMutation.isPending;
 
   useEffect(() => {
-    const slug = params.slug;
-    if (!slug) return;
-    let cancelled = false;
-
-    setLoading((prev) => (product?.slug === slug ? prev : true));
     setSelectedImageIdx(0);
     setQuantity(1);
     setDescExpanded(false);
     setDetailsOpen(false);
     setReviewFormOpen(false);
+  }, [slug]);
 
-    void fetch(`${apiBase}/products/${encodeURIComponent(slug)}`)
-      .then((res) => (res.ok ? res.json() : null))
-      .then((payload: { data?: ApiProductPayload } | null) => {
-        if (cancelled) return;
-        if (payload?.data) {
-          const mapped = mapApiProductToPerfumeProduct(payload.data);
-          setProduct(mapped);
-          const defaultVariant = mapped.variants[1] ?? mapped.variants[0];
-          if (defaultVariant) setSelectedSize(defaultVariant.size);
-        } else {
-          setProduct(null);
-        }
-      })
-      .catch(() => {
-        if (!cancelled) setProduct(null);
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-
-    void fetchReviews(slug);
-
-    return () => {
-      cancelled = true;
-    };
-  }, [params.slug, apiBase, fetchReviews]);
+  useEffect(() => {
+    if (!product?.variants.length) return;
+    const defaultVariant = product.variants[1] ?? product.variants[0];
+    if (defaultVariant) setSelectedSize(defaultVariant.size);
+  }, [product?.id]);
 
   const sortedReviews = useMemo(() => {
     const list = [...reviews];
@@ -206,27 +144,14 @@ export default function ProductDetailPage() {
       return;
     }
 
-    setSubmittingReview(true);
     try {
-      const res = await fetch(
-        `${apiBase}/products/${encodeURIComponent(product.slug)}/reviews`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            authorName: reviewerName.trim(),
-            ...(reviewerEmail.trim() ? { authorEmail: reviewerEmail.trim() } : {}),
-            rating: reviewRating,
-            ...(reviewTitle.trim() ? { title: reviewTitle.trim() } : {}),
-            comment: reviewComment.trim(),
-          }),
-        },
-      );
-
-      if (!res.ok) {
-        const err = (await res.json().catch(() => null)) as { message?: string } | null;
-        throw new Error(err?.message ?? 'Could not submit review.');
-      }
+      await createReviewMutation.mutateAsync({
+        authorName: reviewerName.trim(),
+        ...(reviewerEmail.trim() ? { authorEmail: reviewerEmail.trim() } : {}),
+        rating: reviewRating,
+        ...(reviewTitle.trim() ? { title: reviewTitle.trim() } : {}),
+        comment: reviewComment.trim(),
+      });
 
       notify.success('Thank you for your review!');
       setReviewerName('');
@@ -235,11 +160,8 @@ export default function ProductDetailPage() {
       setReviewTitle('');
       setReviewComment('');
       setReviewFormOpen(false);
-      await fetchReviews(product.slug);
     } catch (err) {
       notify.error(err instanceof Error ? err.message : 'Unable to submit review.');
-    } finally {
-      setSubmittingReview(false);
     }
   };
 

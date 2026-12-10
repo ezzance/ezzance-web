@@ -10,18 +10,15 @@ import {
   X,
 } from 'lucide-react';
 import { useStore } from '@/context/store-context';
+import {
+  useHeroBannersQuery,
+  useStoreSettingsQuery,
+  type HeroSlideBanner,
+} from '@/hooks/use-storefront-queries';
 import { notify } from '@/lib/notify';
 import { ProductCard } from '@/components/product-card';
 
-export interface HeroSlideBanner {
-  id?: string;
-  slot: string;
-  number: string;
-  title?: string;
-  ctaHref: string;
-  imageUrl?: string;
-  mobileImageUrl?: string;
-}
+export type { HeroSlideBanner };
 
 export interface ShowcaseCategory {
   id?: string;
@@ -33,9 +30,12 @@ export interface ShowcaseCategory {
 
 export default function HomePage() {
   const { products: catalogProducts, categories: dbCategories, catalogLoading } = useStore();
-  const [heroSlides, setHeroSlides] = useState<HeroSlideBanner[]>([]);
-  const [bannersLoading, setBannersLoading] = useState(true);
-  const [communityUrl, setCommunityUrl] = useState('');
+  const bannersQuery = useHeroBannersQuery();
+  const settingsQuery = useStoreSettingsQuery();
+
+  const heroSlides = bannersQuery.data ?? [];
+  const bannersLoading = bannersQuery.isLoading;
+  const communityUrl = settingsQuery.data?.whatsappCommunityUrl?.trim() ?? '';
   const showcaseCategories: ShowcaseCategory[] = dbCategories.slice(0, 6);
   const categoriesLoading = catalogLoading;
   const [heroIndex, setHeroIndex] = useState(0);
@@ -43,61 +43,6 @@ export default function HomePage() {
   const [storyModalOpen, setStoryModalOpen] = useState(false);
   const touchStartXRef = useRef<number | null>(null);
   const touchStartYRef = useRef<number | null>(null);
-
-  // Fetch Admin-configured Homepage Hero Banners strictly from NestJS API
-  useEffect(() => {
-    const apiBase = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000/api/v1';
-
-    void fetch(`${apiBase}/cms/banners`)
-      .then((res) => (res.ok ? res.json() : null))
-      .then(
-        (
-          payload: {
-            data?: Array<{
-              id: string;
-              slot: string;
-              title?: string;
-              ctaHref?: string;
-              imageUrl?: string;
-              mobileImageUrl?: string;
-              isActive?: boolean;
-              sortOrder?: number;
-            }>;
-          } | null,
-        ) => {
-          const rows =
-            payload?.data?.filter(
-              (b) =>
-                b.isActive !== false &&
-                Boolean((b.imageUrl && b.imageUrl.trim()) || (b.mobileImageUrl && b.mobileImageUrl.trim())),
-            ) ?? [];
-          const mapped: HeroSlideBanner[] = rows.map((row, idx) => ({
-            id: row.id,
-            slot: row.slot,
-            number: String(idx + 1).padStart(2, '0'),
-            title: row.title || '',
-            ctaHref: row.ctaHref || '/shop',
-            imageUrl: row.imageUrl ?? '',
-            mobileImageUrl: row.mobileImageUrl ?? '',
-          }));
-          setHeroSlides(mapped);
-        },
-      )
-      .catch(() => {
-        setHeroSlides([]);
-      })
-      .finally(() => {
-        setBannersLoading(false);
-      });
-
-    void fetch(`${apiBase}/settings`)
-      .then((res) => (res.ok ? res.json() : null))
-      .then((payload: { data?: { whatsappCommunityUrl?: string | null } } | null) => {
-        const url = payload?.data?.whatsappCommunityUrl?.trim() ?? '';
-        setCommunityUrl(url);
-      })
-      .catch(() => null);
-  }, []);
 
   const currentHero = heroSlides[heroIndex] ?? heroSlides[0];
   const newArrivalCatalog = [...catalogProducts].sort(
@@ -185,15 +130,26 @@ export default function HomePage() {
       <section
         onTouchStart={handleHeroTouchStart}
         onTouchEnd={handleHeroTouchEnd}
-        className="relative isolate touch-pan-y overflow-hidden border-b border-border bg-[#0D0906] text-[#F7EEE4] md:min-h-[460px] lg:min-h-[520px]"
+        className="relative isolate touch-pan-y overflow-hidden border-b border-border bg-accent/60 text-foreground md:min-h-[460px] lg:min-h-[520px]"
       >
         {bannersLoading ? (
-          <div className="h-[180px] w-full animate-pulse bg-[#1A120B] md:h-[460px] lg:h-[520px]" />
+          <div className="relative flex h-[30dvh] w-full items-center overflow-hidden bg-gradient-to-r from-accent/80 via-card to-accent/80 md:h-[460px] lg:h-[520px]">
+            <div className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">
+              <div className="max-w-md space-y-3 sm:space-y-4">
+                <div className="h-3 w-28 animate-pulse rounded-full bg-border/80" />
+                <div className="h-7 w-64 animate-pulse rounded-lg bg-border/90 sm:h-11 sm:w-80" />
+                <div className="h-4 w-48 animate-pulse rounded bg-border/70 sm:w-72" />
+                <div className="pt-1">
+                  <div className="h-9 w-36 animate-pulse rounded-full bg-border/90 sm:h-11 sm:w-44" />
+                </div>
+              </div>
+            </div>
+          </div>
         ) : currentHero && (desktopBgUrl || mobileBgUrl) ? (
           <Link
             href={currentHero.ctaHref || '/shop'}
             aria-label={currentHero.title || 'Explore Featured Banner'}
-            className="block w-full md:h-[460px] lg:h-[520px]"
+            className="block w-full bg-accent/60 md:h-[460px] lg:h-[520px]"
           >
             {/* Mobile Banner Image (<md): 30% of viewport height */}
             <img
@@ -209,11 +165,11 @@ export default function HomePage() {
             />
           </Link>
         ) : (
-          <div className="flex h-[220px] w-full flex-col items-center justify-center px-4 text-center md:h-[460px] lg:h-[520px]">
-            <p className="text-sm font-semibold text-[#D8AD66]">
+          <div className="flex h-[30dvh] w-full flex-col items-center justify-center bg-accent/50 px-4 text-center md:h-[460px] lg:h-[520px]">
+            <p className="text-sm font-semibold text-primary">
               No active hero banners configured
             </p>
-            <p className="mt-1 text-xs text-[#C8B9A8]">
+            <p className="mt-1 text-xs text-muted-foreground">
               Upload a banner image in Admin &rarr; Homepage Banners.
             </p>
           </div>
@@ -366,9 +322,22 @@ export default function HomePage() {
             </button>
 
             <div className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4">
-              {featuredProducts.map((product) => (
-                <ProductCard key={product.id} product={product} />
-              ))}
+              {catalogLoading
+                ? [1, 2, 3, 4].map((n) => (
+                    <div
+                      key={n}
+                      className="rounded-2xl border border-border bg-card p-3 shadow-soft sm:p-5"
+                    >
+                      <div className="aspect-[4/4.2] w-full animate-pulse rounded-xl bg-accent/60" />
+                      <div className="mt-3 h-3 w-16 animate-pulse rounded bg-accent/60" />
+                      <div className="mt-2 h-4 w-3/4 animate-pulse rounded bg-accent/80" />
+                      <div className="mt-3 h-4 w-1/2 animate-pulse rounded bg-accent/60" />
+                      <div className="mt-3 h-9 w-full animate-pulse rounded-lg bg-accent/80 sm:h-10" />
+                    </div>
+                  ))
+                : featuredProducts.map((product) => (
+                    <ProductCard key={product.id} product={product} />
+                  ))}
             </div>
 
             <button

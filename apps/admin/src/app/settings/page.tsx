@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { useAdminAuth } from '@/context/admin-auth-context';
 import { notify } from '@/lib/notify';
@@ -12,55 +13,40 @@ interface StoreSettingsPayload {
   whatsappCommunityUrl?: string | null;
 }
 
+const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000/api/v1';
+
 export default function AdminSettingsPage() {
   const { admin, refreshSession } = useAdminAuth();
+  const queryClient = useQueryClient();
+
   const [storeName, setStoreName] = useState('Ezzance Perfume Fragrance');
   const [tagline, setTagline] = useState('Sculpting Scents Inspired by Icons');
   const [supportEmail, setSupportEmail] = useState('concierge@ezzance.com');
   const [whatsappCommunityUrl, setWhatsappCommunityUrl] = useState('');
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
 
-  const apiBase = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000/api/v1';
+  const settingsQuery = useQuery<StoreSettingsPayload>({
+    queryKey: ['admin', 'settings'],
+    queryFn: async () => {
+      const res = await fetch(`${API_BASE}/settings`);
+      if (!res.ok) throw new Error('Failed to load settings');
+      const payload = (await res.json()) as { data?: StoreSettingsPayload };
+      return payload.data ?? {};
+    },
+  });
 
   useEffect(() => {
-    let cancelled = false;
-    void fetch(`${apiBase}/settings`)
-      .then((res) => (res.ok ? res.json() : null))
-      .then((payload: { data?: StoreSettingsPayload } | null) => {
-        if (cancelled || !payload?.data) return;
-        setStoreName(payload.data.storeName ?? 'Ezzance Perfume Fragrance');
-        setTagline(payload.data.tagline ?? 'Sculpting Scents Inspired by Icons');
-        setSupportEmail(payload.data.supportEmail ?? 'concierge@ezzance.com');
-        setWhatsappCommunityUrl(payload.data.whatsappCommunityUrl ?? '');
-      })
-      .catch(() => null)
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [apiBase]);
+    if (!settingsQuery.data) return;
+    setStoreName(settingsQuery.data.storeName ?? 'Ezzance Perfume Fragrance');
+    setTagline(settingsQuery.data.tagline ?? 'Sculpting Scents Inspired by Icons');
+    setSupportEmail(settingsQuery.data.supportEmail ?? 'concierge@ezzance.com');
+    setWhatsappCommunityUrl(settingsQuery.data.whatsappCommunityUrl ?? '');
+  }, [settingsQuery.data]);
 
-  const handleSave = async () => {
-    const trimmedUrl = whatsappCommunityUrl.trim();
-    if (trimmedUrl && !/^https?:\/\//i.test(trimmedUrl)) {
-      notify.error('Community link must start with https:// or http://');
-      return;
-    }
-
-    setSaving(true);
-    try {
-      const body = JSON.stringify({
-        storeName: storeName.trim(),
-        tagline: tagline.trim(),
-        supportEmail: supportEmail.trim(),
-        whatsappCommunityUrl: trimmedUrl,
-      });
-
+  const saveSettingsMutation = useMutation({
+    mutationFn: async (payload: StoreSettingsPayload) => {
+      const body = JSON.stringify(payload);
       const sendRequest = async (token?: string | null) =>
-        fetch(`${apiBase}/settings`, {
+        fetch(`${API_BASE}/settings`, {
           method: 'PATCH',
           headers: {
             'Content-Type': 'application/json',
@@ -85,12 +71,30 @@ export default function AdminSettingsPage() {
         throw new Error(errPayload?.message ?? 'Failed to save settings');
       }
 
+      return res.json();
+    },
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['admin', 'settings'] });
       notify.success('Store settings saved.');
-    } catch (err) {
+    },
+    onError: (err) => {
       notify.error(err instanceof Error ? err.message : 'Unable to save store settings.');
-    } finally {
-      setSaving(false);
+    },
+  });
+
+  const handleSave = () => {
+    const trimmedUrl = whatsappCommunityUrl.trim();
+    if (trimmedUrl && !/^https?:\/\//i.test(trimmedUrl)) {
+      notify.error('Community link must start with https:// or http://');
+      return;
     }
+
+    saveSettingsMutation.mutate({
+      storeName: storeName.trim(),
+      tagline: tagline.trim(),
+      supportEmail: supportEmail.trim(),
+      whatsappCommunityUrl: trimmedUrl,
+    });
   };
 
   return (
@@ -105,7 +109,7 @@ export default function AdminSettingsPage() {
       </div>
 
       <div className="max-w-3xl space-y-6 rounded-2xl border border-border bg-card p-6 shadow-soft">
-        {loading ? (
+        {settingsQuery.isLoading ? (
           <div className="space-y-4">
             <div className="h-10 animate-pulse rounded-lg bg-accent" />
             <div className="h-10 animate-pulse rounded-lg bg-accent" />
@@ -169,8 +173,8 @@ export default function AdminSettingsPage() {
             </div>
 
             <div className="pt-1">
-              <Button onClick={handleSave} disabled={saving}>
-                {saving ? 'Saving...' : 'Save Configuration'}
+              <Button onClick={handleSave} disabled={saveSettingsMutation.isPending}>
+                {saveSettingsMutation.isPending ? 'Saving...' : 'Save Configuration'}
               </Button>
             </div>
           </>
