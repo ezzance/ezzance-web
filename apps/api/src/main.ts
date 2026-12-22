@@ -9,6 +9,7 @@ import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import type { Request, Response } from 'express';
 import helmet from 'helmet';
 import { AppModule } from './app.module.js';
 import type { Env } from './config/env.js';
@@ -44,6 +45,14 @@ async function bootstrap() {
     origin: [config.get('FRONTEND_URL', { infer: true }), config.get('ADMIN_URL', { infer: true })],
     credentials: true,
     methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'],
+  });
+
+  app.getHttpAdapter().get('/health', (_req: Request, res: Response) => {
+    res.status(200).json({
+      status: 'ok',
+      service: 'ezzance-api',
+      timestamp: new Date().toISOString(),
+    });
   });
 
   app.useGlobalPipes(
